@@ -11,8 +11,6 @@ type IO = Server<ClientToServerEvents, ServerToClientEvents>;
 const DISCONNECT_GRACE_MS = 120_000;
 const disconnectTimers = new Map<string, ReturnType<typeof setTimeout>>();
 
-type IOWithRecoverySocket = Parameters<Parameters<IO['on']>[1]>[0];
-
 export function registerSocketHandlers(io: IO): void {
   io.on('connection', (socket) => {
     const pending = disconnectTimers.get(socket.id);
