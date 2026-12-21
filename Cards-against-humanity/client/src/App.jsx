@@ -59,8 +59,6 @@ export default function App() {
       }
     };
 
-    socket.connect();
-
     on('connect', recoverSession);
     on('room:options', (options) => update(() => ({ availableOptions: options })));
 
@@ -230,6 +228,10 @@ export default function App() {
     });
 
     on('game:error', ({ message }) => update(() => ({ error: message })));
+
+    // Attach every listener before opening the connection so the initial
+    // connect event cannot race session restoration or the options payload.
+    socket.connect();
 
     return () => {
       socket.removeAllListeners();
