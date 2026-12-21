@@ -28,7 +28,14 @@ const httpServer = createServer(app);
 // destroy WebSocket upgrades that belong to another.
 const common = { cors: { origin: CORS_ORIGIN }, destroyUpgrade: false } as const;
 
-const cahIo = new Server(httpServer, { ...common, path: '/cah/socket.io' });
+const cahIo = new Server(httpServer, {
+  ...common,
+  path: '/cah/socket.io',
+  connectionStateRecovery: {
+    maxDisconnectionDuration: 120000,
+    skipMiddlewares: false,
+  },
+});
 cahIo.on('connection', (socket) => registerCah(cahIo, socket));
 
 const shIo = new Server(httpServer, { ...common, path: '/sh/socket.io' });
