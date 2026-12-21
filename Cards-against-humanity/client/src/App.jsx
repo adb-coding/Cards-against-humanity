@@ -47,12 +47,29 @@ export default function App() {
     const on = (event, handler) => socket.on(event, handler);
     const update = (fn) => setGameState((s) => ({ ...s, ...fn(s) }));
 
+    const recoverSession = () => {
+      let saved;
+      try {
+        saved = JSON.parse(localStorage.getItem('table-night-cah-session') || 'null');
+      } catch {
+        localStorage.removeItem('table-night-cah-session');
+      }
+      if (saved?.roomCode && saved?.playerId && saved?.reconnectToken) {
+        socket.emit('player:reconnect', saved);
+      }
+    };
+
     socket.connect();
 
+    on('connect', recoverSession);
     on('room:options', (options) => update(() => ({ availableOptions: options })));
 
     // ── Room events ──────────────────────────────────────────────────────
     on('room:created', (data) => {
+      localStorage.setItem('table-night-cah-session', JSON.stringify({
+        roomCode: data.roomCode, playerId: data.playerId,
+        playerName: data.playerName, reconnectToken: data.reconnectToken,
+      }));
       update(() => ({
         roomCode: data.roomCode,
         playerId: data.playerId,
@@ -66,6 +83,10 @@ export default function App() {
     });
 
     on('room:joined', (data) => {
+      localStorage.setItem('table-night-cah-session', JSON.stringify({
+        roomCode: data.roomCode, playerId: data.playerId,
+        playerName: data.playerName, reconnectToken: data.reconnectToken,
+      }));
       update(() => ({
         roomCode: data.roomCode,
         playerId: data.playerId,
@@ -78,9 +99,51 @@ export default function App() {
       setScreen('waiting');
     });
 
+    on('player:reconnected', (data) => {
+      update(() => ({
+        roomCode: data.roomCode,
+        playerId: data.playerId,
+        playerName: data.playerName,
+        hostId: data.hostId,
+        players: data.players,
+        settings: data.settings,
+        phase: data.phase,
+        roundNumber: data.roundNumber ?? 0,
+        czarId: data.czarId ?? null,
+        currentBlackCard: data.currentBlackCard ?? null,
+        myHand: data.myHand ?? [],
+        redrawsLeft: data.redrawsLeft ?? 0,
+        scores: data.scores ?? {},
+        submittedIds: data.submittedIds ?? [],
+        totalNeeded: data.totalNeeded ?? 0,
+        mySubmission: data.mySubmission ?? null,
+        submissions: data.submissions ?? [],
+        submissionCount: data.submissionCount ?? 0,
+        revealed: data.revealed ?? [],
+        winningSubmissionId: data.winningSubmissionId ?? null,
+        authors: data.authors ?? [],
+        roundWinner: data.roundWinner ?? null,
+        gameWinner: data.gameWinner ?? null,
+        skipReason: null,
+        error: null,
+      }));
+      setScreen(data.phase === 'lobby' ? 'waiting' : 'game');
+    });
+
+    on('player:reconnectFailed', ({ message }) => {
+      localStorage.removeItem('table-night-cah-session');
+      setGameState((s) => ({
+        ...initialState,
+        availableOptions: s.availableOptions,
+        error: message || 'Your previous game session is no longer available. Please join again.',
+      }));
+      setScreen('lobby');
+    });
+
     on('room:settings', ({ settings }) => update(() => ({ settings })));
     on('room:playerJoined', ({ players }) => update(() => ({ players })));
     on('room:playerLeft', ({ players }) => update(() => ({ players })));
+    on('room:playerConnectionChanged', ({ players }) => update(() => ({ players })));
     on('room:hostChanged', ({ newHostId }) => update(() => ({ hostId: newHostId })));
     on('room:error', ({ message }) => update(() => ({ error: message })));
 
