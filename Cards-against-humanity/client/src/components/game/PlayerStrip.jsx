@@ -1,5 +1,6 @@
 export default function PlayerStrip({ players, scores, czarId, playerId, phase, submittedIds, winnerId }) {
   const status = (p) => {
+    if (p.isConnected === false) return { cls: 'busy', label: 'Reconnecting' };
     if (p.id === czarId) return { cls: 'czar', label: phase === 'reading' ? 'Reading' : phase === 'judging' ? 'Judging' : 'Czar' };
     if (phase === 'playing') {
       return submittedIds.includes(p.id) ? { cls: 'done', label: 'Done' } : { cls: 'busy', label: 'Picking' };
