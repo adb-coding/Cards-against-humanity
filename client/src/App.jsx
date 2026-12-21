@@ -39,76 +39,73 @@ export default function App() {
       setGameState((s) => ({ ...s, availableOptions: options }));
     });
 
+    // Restore a saved player identity after the socket reconnects (including after a reload).
+    const recoverSession = () => {
+      const saved = sessionStorage.getItem('cah_session');
+      if (!saved) return;
+      try {
+        const { roomCode, playerId, reconnectToken } = JSON.parse(saved);
+        if (roomCode && playerId && reconnectToken) {
+          socket.emit('player:reconnect', { roomCode, playerId, reconnectToken });
+        } else {
+          sessionStorage.removeItem('cah_session');
+        }
+      } catch {
+        sessionStorage.removeItem('cah_session');
+      }
+    };
+
     // ── Room events ──────────────────────────────────────────────────────
     socket.on('room:created', (data) => {
-      sessionStorage.setItem('cah_session', JSON.stringify({ roomCode: data.roomCode, playerName: data.playerName }));
+      sessionStorage.setItem('cah_session', JSON.stringify({
+        roomCode: data.roomCode, playerId: data.playerId,
+        playerName: data.playerName, reconnectToken: data.reconnectToken,
+      }));
       setGameState((s) => ({
-        ...s,
-        roomCode: data.roomCode,
-        playerId: data.playerId,
-        playerName: data.playerName,
-        hostId: data.playerId,
-        players: data.players,
+        ...s, roomCode: data.roomCode, playerId: data.playerId,
+        playerName: data.playerName, hostId: data.playerId, players: data.players,
       }));
       setScreen('waiting');
     });
 
     socket.on('room:joined', (data) => {
-      sessionStorage.setItem('cah_session', JSON.stringify({ roomCode: data.roomCode, playerName: data.playerName }));
+      sessionStorage.setItem('cah_session', JSON.stringify({
+        roomCode: data.roomCode, playerId: data.playerId,
+        playerName: data.playerName, reconnectToken: data.reconnectToken,
+      }));
       setGameState((s) => ({
-        ...s,
-        roomCode: data.roomCode,
-        playerId: data.playerId,
-        playerName: data.playerName,
-        hostId: data.hostId,
-        players: data.players,
+        ...s, roomCode: data.roomCode, playerId: data.playerId,
+        playerName: data.playerName, hostId: data.hostId, players: data.players,
       }));
       setScreen('waiting');
     });
 
-    socket.on('room:rejoined', (data) => {
-      sessionStorage.setItem('cah_session', JSON.stringify({ roomCode: data.roomCode, playerName: data.playerName }));
+    socket.on('player:reconnected', (data) => {
       setGameState((s) => ({
         ...s,
-        roomCode: data.roomCode,
-        playerId: data.playerId,
-        playerName: data.playerName,
-        hostId: data.hostId,
-        players: data.players,
-        phase: data.phase,
-        roundNumber: data.round ?? 0,
-        czarId: data.czarId ?? null,
-        currentBlackCard: data.blackCard ?? null,
-        scores: data.scores ?? {},
-        myHand: data.hand ?? [],
-        maxRedraws: data.maxRedraws ?? 1,
-        myRedraws: data.myRedraws ?? 0,
-        hasSubmitted: data.hasSubmitted ?? false,
+        roomCode: data.roomCode, playerId: data.playerId,
+        playerName: data.playerName, hostId: data.hostId,
+        players: data.players, phase: data.phase,
+        roundNumber: data.roundNumber ?? 0, czarId: data.czarId ?? null,
+        currentBlackCard: data.currentBlackCard ?? null,
+        myHand: data.myHand ?? [], submissions: data.submissions ?? [],
+        scores: data.scores ?? {}, roundWinner: data.roundWinner ?? null,
+        gameWinner: data.gameWinner ?? null,
         submittedCount: data.submittedCount ?? 0,
-        totalNeeded: data.totalNeeded ?? 0,
-        submissions: data.submissions ?? [],
-        roundWinner: data.roundWinner ?? null,
+        totalNeeded: data.totalNeeded ?? 0, hasSubmitted: data.hasSubmitted ?? false,
+        error: null,
       }));
       setScreen(data.phase === 'lobby' ? 'waiting' : 'game');
     });
 
-    socket.on('room:rejoinFailed', () => {
+    socket.on('player:reconnectFailed', ({ message }) => {
       sessionStorage.removeItem('cah_session');
+      setGameState((s) => ({ ...INITIAL_GAME_STATE, availableOptions: s.availableOptions, error: message }));
       setScreen('lobby');
     });
 
-    // Try to rejoin after connecting
-    socket.on('connect', () => {
-      const saved = sessionStorage.getItem('cah_session');
-      if (saved) {
-        try {
-          const { roomCode, playerName } = JSON.parse(saved);
-          socket.emit('room:rejoin', { roomCode, playerName });
-        } catch {
-          sessionStorage.removeItem('cah_session');
-        }
-      }
-    });
+    socket.on('connect', recoverSession);
+
 
     socket.on('room:playerJoined', ({ players }) => {
       setGameState((s) => ({ ...s, players }));
@@ -217,10 +214,11 @@ export default function App() {
       socket.off('connect');
       socket.off('room:created');
       socket.off('room:joined');
-      socket.off('room:rejoined');
-      socket.off('room:rejoinFailed');
+      socket.off('player:reconnected');
+      socket.off('player:reconnectFailed');
       socket.off('room:playerJoined');
       socket.off('room:playerLeft');
+      socket.off('room:playerConnectionChanged');
       socket.off('room:hostChanged');
       socket.off('room:error');
       socket.off('game:started');
