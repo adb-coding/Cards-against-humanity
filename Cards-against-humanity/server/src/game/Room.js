@@ -5,25 +5,22 @@ export const HAND_SIZE = 7;
 export const WIN_SCORE = 8;
 
 export class Room {
-  constructor(code, hostId, hostName, options) {
+  constructor(code, hostId, hostName, options, reconnectToken = null, hostSocketId = null) {
     this.code = code;
     this.phase = 'lobby'; // lobby | playing | reading | judging | scoring | ended
     this.hostId = hostId;
     this.round = 0;
     this.czarIndex = 0;
     this.currentBlackCard = null;
-    this.submissions = new Map(); // socketId -> WhiteCard[]
-    this.submissionOrder = []; // shuffled socketIds for anonymous reveal
-    this.revealed = new Set(); // submissionIds the czar has read
+    this.submissions = new Map(); // stable player IDs -> WhiteCard[]
+    this.submissionOrder = [];
+    this.revealed = new Set();
     this.roundWinner = null;
-
     this.applySettings(options);
-
     this.players = new Map();
-    this.addPlayer(hostId, hostName);
+    this.addPlayer(hostId, hostName, reconnectToken, hostSocketId);
   }
 
-  /** Validates and applies lobby settings, rebuilding the decks. */
   applySettings(input) {
     this.settings = sanitizeSettings(input, this.settings);
     const { black, white } = getDeck(this.settings.lang, this.settings.expansions);
@@ -32,24 +29,20 @@ export class Room {
     return this.settings;
   }
 
-  addPlayer(id, name) {
+  addPlayer(id, name, reconnectToken = null, socketId = null) {
     this.players.set(id, {
-      id,
-      name,
-      hand: [],
-      score: 0,
-      redrawsUsed: 0,
-      isConnected: true,
+      id, name, hand: [], score: 0, redrawsUsed: 0,
+      isConnected: true, socketId, reconnectToken, disconnectTimer: null,
     });
   }
 
   removePlayer(id) {
+    const player = this.players.get(id);
+    if (player?.disconnectTimer) clearTimeout(player.disconnectTimer);
     this.players.delete(id);
   }
 
-  getPlayer(id) {
-    return this.players.get(id);
-  }
+  getPlayer(id) { return this.players.get(id); }
 
   hasName(name) {
     const lower = name.toLowerCase();
@@ -57,28 +50,20 @@ export class Room {
   }
 
   getPlayerList() {
-    return Array.from(this.players.values()).map(({ id, name, score, isConnected }) => ({
-      id,
-      name,
-      score,
-      isConnected,
-    }));
+    return Array.from(this.players.values()).map(({ id, name, score, isConnected }) => ({ id, name, score, isConnected }));
   }
 
-  getOrderedPlayers() {
-    return Array.from(this.players.keys());
-  }
+  getOrderedPlayers() { return Array.from(this.players.keys()); }
 
   getCzarId() {
-    const playerIds = this.getOrderedPlayers();
-    return playerIds[this.czarIndex % playerIds.length];
+    const ids = this.getOrderedPlayers();
+    return ids.length ? ids[this.czarIndex % ids.length] : null;
   }
 
   advanceCzar() {
-    this.czarIndex = (this.czarIndex + 1) % this.players.size;
+    if (this.players.size > 0) this.czarIndex = (this.czarIndex + 1) % this.players.size;
   }
 
-  /** Redraws left for a player, or -1 when unlimited. */
   redrawsLeft(playerId) {
     const player = this.getPlayer(playerId);
     if (!player) return 0;
@@ -87,21 +72,16 @@ export class Room {
   }
 
   dealInitialHands() {
-    for (const player of this.players.values()) {
-      player.hand = this.whiteDeck.drawMany(HAND_SIZE);
-    }
+    for (const player of this.players.values()) player.hand = this.whiteDeck.drawMany(HAND_SIZE);
   }
 
   replenishHands() {
     for (const player of this.players.values()) {
       const needed = HAND_SIZE - player.hand.length;
-      if (needed > 0) {
-        player.hand.push(...this.whiteDeck.drawMany(needed));
-      }
+      if (needed > 0) player.hand.push(...this.whiteDeck.drawMany(needed));
     }
   }
 
-  /** Back to the lobby with fresh scores, keeping players and settings. */
   resetToLobby() {
     this.phase = 'lobby';
     this.round = 0;
@@ -121,9 +101,7 @@ export class Room {
 
   getScores() {
     const scores = {};
-    for (const [id, player] of this.players) {
-      scores[id] = player.score;
-    }
+    for (const [id, player] of this.players) scores[id] = player.score;
     return scores;
   }
 }
