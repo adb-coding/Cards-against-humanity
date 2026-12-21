@@ -1,6 +1,6 @@
 import { Room } from './Room.js';
 
-const rooms = new Map(); // roomCode -> Room
+const rooms = new Map();
 
 function generateCode() {
   const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -12,25 +12,26 @@ function generateCode() {
 }
 
 export const RoomManager = {
-  createRoom(hostId, hostName, options) {
+  createRoom(hostId, hostName, options, reconnectToken, socketId) {
     const code = generateCode();
-    const room = new Room(code, hostId, hostName, options);
+    const room = new Room(code, hostId, hostName, options, reconnectToken, socketId);
     rooms.set(code, room);
     return room;
   },
 
-  getRoom(code) {
-    return rooms.get(code.toUpperCase()) || null;
-  },
+  getRoom(code) { return rooms.get((code || '').toUpperCase()) || null; },
+  deleteRoom(code) { rooms.delete(code.toUpperCase()); },
 
-  deleteRoom(code) {
-    rooms.delete(code.toUpperCase());
-  },
-
-  /** Find which room a socket is in */
   findRoomByPlayer(playerId) {
+    for (const room of rooms.values()) if (room.players.has(playerId)) return room;
+    return null;
+  },
+
+  findPlayerBySocketId(socketId) {
     for (const room of rooms.values()) {
-      if (room.players.has(playerId)) return room;
+      for (const player of room.players.values()) {
+        if (player.socketId === socketId) return { room, player };
+      }
     }
     return null;
   },
