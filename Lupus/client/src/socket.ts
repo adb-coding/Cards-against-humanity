@@ -6,5 +6,10 @@ const URL: string | undefined = import.meta.env.VITE_SERVER_URL || undefined;
 
 export const socket: Socket<ServerToClientEvents, ClientToServerEvents> = io(URL, {
   path: '/lupus/socket.io',
-  autoConnect: false,\n  reconnection: true,\n  reconnectionAttempts: Infinity,\n  reconnectionDelay: 1000,\n  reconnectionDelayMax: 5000,\n  timeout: 20000,
+  autoConnect: false,
+  reconnection: true,
+  reconnectionAttempts: Infinity,
+  reconnectionDelay: 1000,
+  reconnectionDelayMax: 5000,
+  timeout: 20000,
 });
