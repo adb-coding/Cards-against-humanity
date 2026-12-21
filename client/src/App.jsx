@@ -93,6 +93,7 @@ export default function App() {
         gameWinner: data.gameWinner ?? null,
         submittedCount: data.submittedCount ?? 0,
         totalNeeded: data.totalNeeded ?? 0, hasSubmitted: data.hasSubmitted ?? false,
+        maxRedraws: data.maxRedraws ?? 1, myRedraws: data.myRedraws ?? 0,
         error: null,
       }));
       setScreen(data.phase === 'lobby' ? 'waiting' : 'game');
@@ -112,6 +113,10 @@ export default function App() {
     });
 
     socket.on('room:playerLeft', ({ players }) => {
+      setGameState((s) => ({ ...s, players }));
+    });
+
+    socket.on('room:playerConnectionChanged', ({ players }) => {
       setGameState((s) => ({ ...s, players }));
     });
 
