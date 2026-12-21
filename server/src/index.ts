@@ -38,10 +38,10 @@ const cahIo = new Server(httpServer, {
 });
 cahIo.on('connection', (socket) => registerCah(cahIo, socket));
 
-const shIo = new Server(httpServer, { ...common, path: '/sh/socket.io' });
+const shIo = new Server(httpServer, {\n  ...common,\n  path: '/sh/socket.io',\n  connectionStateRecovery: { maxDisconnectionDuration: 120000, skipMiddlewares: false },\n});
 registerSh(shIo as Parameters<typeof registerSh>[0]);
 
-const lupusIo = new Server(httpServer, { ...common, path: '/lupus/socket.io' });
+const lupusIo = new Server(httpServer, {\n  ...common,\n  path: '/lupus/socket.io',\n  connectionStateRecovery: { maxDisconnectionDuration: 120000, skipMiddlewares: false },\n});
 registerLupus(lupusIo as Parameters<typeof registerLupus>[0]);
 
 httpServer.listen(PORT, () => {
