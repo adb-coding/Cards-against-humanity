@@ -156,6 +156,25 @@ export function registerSocketHandlers(io, socket) {
     console.log(`[room:join] ${playerName} joined room ${room.code}`);
   });
 
+  socket.on('room:leave', () => {
+    const context = getPlayerContext(socket);
+    if (!context) return;
+    const { room, player } = context;
+    room.removePlayer(player.id);
+    socket.leave(room.code);
+    if (room.players.size === 0) {
+      RoomManager.deleteRoom(room.code);
+      return;
+    }
+    if (room.hostId === player.id) {
+      room.hostId = room.getOrderedPlayers()[0];
+      io.to(room.code).emit('room:hostChanged', { newHostId: room.hostId });
+    }
+    io.to(room.code).emit('room:playerLeft', {
+      playerId: player.id, playerName: player.name, players: room.getPlayerList(),
+    });
+  });
+
   socket.on('player:reconnect', ({ roomCode, playerId, reconnectToken } = {}) => {
     const room = roomCode ? RoomManager.getRoom(roomCode) : null;
     const player = room?.getPlayer(playerId);
@@ -214,6 +233,15 @@ export function registerSocketHandlers(io, socket) {
       io.to(room.code).emit('game:allSubmitted', { phase: judgingState.phase });
       io.to(room.code).emit('game:submissionsRevealed', { submissions: judgingState.submissions });
     }
+  });
+
+  socket.on('game:redrawHand', () => {
+    const context = getPlayerContext(socket);
+    if (!context) return socket.emit('game:error', { message: 'Room not found.' });
+    const { room, player } = context;
+    const result = GameEngine.redrawHand(room, player.id);
+    if (result.error) return socket.emit('game:error', { message: result.error });
+    socket.emit('game:handRedrawn', result);
   });
 
   socket.on('game:judgeWinner', ({ submissionId } = {}) => {
