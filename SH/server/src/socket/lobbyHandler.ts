@@ -95,19 +95,12 @@ export function registerLobbyHandlers(io: IO, socket: TypedSocket): void {
     console.log(`[game] Room ${room.code} started with ${room.playerCount} players`);
   });
 
-  socket.on('disconnect', () => {
+  socket.on('lobby:leave', () => {
     const room = roomManager.findRoomByPlayer(socket.id);
     if (!room) return;
-
     room.removePlayer(socket.id);
-
-    if (room.isEmpty) {
-      roomManager.removeRoom(room.code);
-      console.log(`[lobby] Room ${room.code} removed (empty)`);
-    } else {
-      io.to(room.code).emit('lobby:player-left', {
-        players: room.getLobbyPlayers(),
-      });
-    }
+    if (room.isEmpty) roomManager.removeRoom(room.code);
+    else io.to(room.code).emit('lobby:player-left', { players: room.getLobbyPlayers() });
+    socket.leave(room.code);
   });
 }
