@@ -7,6 +7,7 @@ export const WIN_SCORE = 8;
 export class Room {
   constructor(code, hostId, hostName, options = { lang: 'en', expansions: ['base'] }, reconnectToken = null, hostSocketId = null) {
     this.code = code;
+    this.maxRedraws = options.maxRedraws ?? 1;
     this.phase = 'lobby'; // lobby | playing | judging | scoring | ended
     this.hostId = hostId;
     this.round = 0;
@@ -30,6 +31,7 @@ export class Room {
       name,
       hand: [],
       score: 0,
+      redraws: 0,
       isConnected: true,
       socketId,
       reconnectToken,
