@@ -17,7 +17,7 @@ import type {
 export interface ClientToServerEvents {
   'lobby:create': (data: { playerName: string }) => void;
   'lobby:join': (data: { playerName: string; roomCode: string }) => void;
-  'lobby:start-game': () => void;
+  'lobby:start-game': () => void;\n  'lobby:leave': () => void;
   'game:dossier-ready': () => void;
   'game:nominate-chancellor': (data: { targetId: string }) => void;
   'game:cast-vote': (data: { vote: Vote }) => void;
