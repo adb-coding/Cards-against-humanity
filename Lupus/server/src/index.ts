@@ -10,7 +10,8 @@ const app = express();
 const httpServer = createServer(app);
 
 const io = new Server<ClientToServerEvents, ServerToClientEvents>(httpServer, {
-  path: '/lupus/socket.io',\n  connectionStateRecovery: { maxDisconnectionDuration: 120000, skipMiddlewares: false },
+  path: '/lupus/socket.io',
+  connectionStateRecovery: { maxDisconnectionDuration: 120000, skipMiddlewares: false },
   cors: { origin: process.env.CORS_ORIGIN?.split(',') ?? '*' },
 });
 
