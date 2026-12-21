@@ -211,8 +211,6 @@ export function GameProvider({ children }: { children: ReactNode }) {
   const [state, dispatch] = useReducer(reducer, initialState);
 
   useEffect(() => {
-    socket.connect();
-
     socket.on('lobby:created', (data) => {
       dispatch({ type: 'LOBBY_CREATED', roomCode: data.roomCode, players: data.players });
     });
@@ -268,6 +266,8 @@ export function GameProvider({ children }: { children: ReactNode }) {
       dispatch({ type: 'EXECUTIVE_ACTION_NOTIFICATION', action: data.action, presidentName: data.presidentName, targetName: data.targetName });
     });
 
+    socket.connect();
+
     return () => {
       socket.off('lobby:created');
       socket.off('lobby:joined');
@@ -317,10 +317,8 @@ export function GameProvider({ children }: { children: ReactNode }) {
   const policyPeekAcknowledge = () => socket.emit('game:policy-peek-acknowledge');
   const playAgain = () => socket.emit('game:play-again');
   const leaveRoom = () => {
-    // Drop out of the room server-side (disconnect handler removes the player),
-    // then reconnect with a fresh socket and return to the menu.
-    socket.disconnect();
-    socket.connect();
+    // Explicitly leave; unexpected disconnects retain the seat during recovery.
+    socket.emit('lobby:leave');
     dispatch({ type: 'BACK_TO_MENU' });
   };
 
