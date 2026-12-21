@@ -35,6 +35,8 @@ function buildRecoveryState(room, player) {
     submittedCount: room.submissions.size,
     totalNeeded: nonCzarIds.length,
     hasSubmitted: room.submissions.has(player.id),
+    maxRedraws: room.maxRedraws,
+    myRedraws: player.redraws ?? 0,
   };
 
   if (room.phase === 'judging') {
@@ -44,7 +46,7 @@ function buildRecoveryState(room, player) {
     }));
   }
 
-  if (room.phase === 'scoring' && room.roundWinner) {
+  if ((room.phase === 'scoring' || room.phase === 'ended') && room.roundWinner) {
     const winner = room.getPlayer(room.roundWinner);
     state.roundWinner = {
       id: room.roundWinner,
