@@ -40,6 +40,7 @@ export default function WaitingRoom({ gameState }) {
                 <span className="lobby-player-name">{p.name}</span>
                 {p.id === playerId && <span className="tag tag--you">You</span>}
                 {p.id === hostId && <span className="tag tag--host">Host</span>}
+                {p.isConnected === false && <span className="tag">Reconnecting…</span>}
               </li>
             ))}
           </ul>
