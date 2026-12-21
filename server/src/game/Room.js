@@ -5,38 +5,43 @@ export const HAND_SIZE = 7;
 export const WIN_SCORE = 8;
 
 export class Room {
-  constructor(code, hostId, hostName, options = { lang: 'en', expansions: ['base'] }) {
+  constructor(code, hostId, hostName, options = { lang: 'en', expansions: ['base'] }, reconnectToken = null, hostSocketId = null) {
     this.code = code;
+    this.maxRedraws = options.maxRedraws ?? 1;
     this.phase = 'lobby'; // lobby | playing | judging | scoring | ended
     this.hostId = hostId;
     this.round = 0;
     this.czarIndex = 0;
     this.currentBlackCard = null;
-    this.submissions = new Map(); // socketId -> WhiteCard[]
-    this.submissionOrder = []; // shuffled socketIds for anonymous reveal
+    this.submissions = new Map(); // stable playerId -> WhiteCard[]
+    this.submissionOrder = []; // shuffled playerIds for anonymous reveal
     this.roundWinner = null;
-    this.maxRedraws = options.maxRedraws ?? 1;
 
     const { black, white } = getDeck(options.lang, options.expansions);
     this.blackDeck = new CardDeck(black);
     this.whiteDeck = new CardDeck(white);
 
     this.players = new Map();
-    this.addPlayer(hostId, hostName);
+    this.addPlayer(hostId, hostName, reconnectToken, hostSocketId);
   }
 
-  addPlayer(id, name) {
+  addPlayer(id, name, reconnectToken = null, socketId = null) {
     this.players.set(id, {
       id,
       name,
       hand: [],
       score: 0,
-      isConnected: true,
       redraws: 0,
+      isConnected: true,
+      socketId,
+      reconnectToken,
+      disconnectTimer: null,
     });
   }
 
   removePlayer(id) {
+    const player = this.players.get(id);
+    if (player?.disconnectTimer) clearTimeout(player.disconnectTimer);
     this.players.delete(id);
   }
 
@@ -59,11 +64,11 @@ export class Room {
 
   getCzarId() {
     const playerIds = this.getOrderedPlayers();
-    return playerIds[this.czarIndex % playerIds.length];
+    return playerIds.length ? playerIds[this.czarIndex % playerIds.length] : null;
   }
 
   advanceCzar() {
-    this.czarIndex = (this.czarIndex + 1) % this.players.size;
+    if (this.players.size > 0) this.czarIndex = (this.czarIndex + 1) % this.players.size;
   }
 
   dealInitialHands() {
@@ -87,22 +92,5 @@ export class Room {
       scores[id] = player.score;
     }
     return scores;
-  }
-
-  replacePlayerId(oldId, newId) {
-    const player = this.players.get(oldId);
-    if (!player) return null;
-    player.id = newId;
-    this.players.delete(oldId);
-    this.players.set(newId, player);
-    if (this.hostId === oldId) this.hostId = newId;
-    const soIdx = this.submissionOrder.indexOf(oldId);
-    if (soIdx !== -1) this.submissionOrder[soIdx] = newId;
-    if (this.submissions.has(oldId)) {
-      const sub = this.submissions.get(oldId);
-      this.submissions.delete(oldId);
-      this.submissions.set(newId, sub);
-    }
-    return player;
   }
 }

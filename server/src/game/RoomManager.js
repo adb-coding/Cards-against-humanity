@@ -12,9 +12,9 @@ function generateCode() {
 }
 
 export const RoomManager = {
-  createRoom(hostId, hostName, options) {
+  createRoom(hostId, hostName, options, reconnectToken, socketId) {
     const code = generateCode();
-    const room = new Room(code, hostId, hostName, options);
+    const room = new Room(code, hostId, hostName, options, reconnectToken, socketId);
     rooms.set(code, room);
     return room;
   },
@@ -27,10 +27,22 @@ export const RoomManager = {
     rooms.delete(code.toUpperCase());
   },
 
-  /** Find which room a socket is in */
-  findRoomByPlayer(playerId) {
+  /** Find a room by either a stable player ID or the player's current socket ID. */
+  findRoomByPlayer(playerIdOrSocketId) {
     for (const room of rooms.values()) {
-      if (room.players.has(playerId)) return room;
+      if (room.players.has(playerIdOrSocketId)) return room;
+      for (const player of room.players.values()) {
+        if (player.socketId === playerIdOrSocketId) return room;
+      }
+    }
+    return null;
+  },
+
+  findPlayerBySocketId(socketId) {
+    for (const room of rooms.values()) {
+      for (const player of room.players.values()) {
+        if (player.socketId === socketId) return { room, player };
+      }
     }
     return null;
   },
