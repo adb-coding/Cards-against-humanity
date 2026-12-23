@@ -16,6 +16,9 @@ const ROLE_CARD_VARIANTS: Record<Role, string[]> = {
   hitler: ['role-hitler.png'],
 };
 
+export const LIBERAL_ICON = asset('player-icon-liberal.png');
+export const FASCIST_ICON = asset('player-icon-fascist.png');
+
 /** Picks a role card illustration; stable for a given player name so it never changes mid-game. */
 export function roleCardImg(role: Role, playerName: string): string {
   const variants = ROLE_CARD_VARIANTS[role];

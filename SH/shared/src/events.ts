@@ -1,24 +1,29 @@
 import type {
-  LobbyPlayer,
-  DossierRevealPayload,
-  GameBoardState,
-  PresidentLegislativePayload,
-  ChancellorLegislativePayload,
   ElectionResult,
-  PolicyPeekPayload,
-  InvestigationPayload,
-  GameOverPayload,
-  Vote,
-  VetoResponse,
-  PolicyType,
   ExecutiveAction,
+  InvestigationPayload,
+  PolicyType,
+  RoomSettings,
+  SessionInfo,
+  SessionView,
+  VetoResponse,
+  Vote,
 } from './types.js';
 
+export type Ack<T = object> = (res: ({ ok: true } & T) | { ok: false; error: string }) => void;
+
 export interface ClientToServerEvents {
-  'lobby:create': (data: { playerName: string }) => void;
-  'lobby:join': (data: { playerName: string; roomCode: string }) => void;
-  'lobby:start-game': () => void;
-  'lobby:leave': () => void;
+  'room:create': (data: { playerName: string }, ack: Ack<{ session: SessionInfo }>) => void;
+  'room:join': (data: { playerName: string; roomCode: string }, ack: Ack<{ session: SessionInfo }>) => void;
+  /** `fromBackup`: the session came from long-term storage, so it must not steal a seat that is in use. */
+  'room:resume': (data: SessionInfo & { fromBackup: boolean }, ack: Ack) => void;
+  'room:leave': () => void;
+  'host:settings': (data: Partial<RoomSettings>) => void;
+  'host:kick': (data: { playerId: string }) => void;
+  'host:start-game': () => void;
+  /** Stops the current game and takes everyone back to the lobby. */
+  'host:end-game': () => void;
+  'host:play-again': () => void;
   'game:dossier-ready': () => void;
   'game:nominate-chancellor': (data: { targetId: string }) => void;
   'game:cast-vote': (data: { vote: Vote }) => void;
@@ -30,26 +35,25 @@ export interface ClientToServerEvents {
   'game:special-election': (data: { targetId: string }) => void;
   'game:execute-player': (data: { targetId: string }) => void;
   'game:policy-peek-acknowledge': () => void;
-  'game:play-again': () => void;
 }
 
 export interface ServerToClientEvents {
-  'lobby:created': (data: { roomCode: string; players: LobbyPlayer[] }) => void;
-  'lobby:joined': (data: { roomCode: string; players: LobbyPlayer[] }) => void;
-  'lobby:player-joined': (data: { players: LobbyPlayer[] }) => void;
-  'lobby:player-left': (data: { players: LobbyPlayer[] }) => void;
-  'lobby:error': (data: { message: string }) => void;
-  'game:started': () => void;
-  'game:dossier-reveal': (data: DossierRevealPayload) => void;
-  'game:state-update': (data: GameBoardState) => void;
-  'game:president-draw': (data: PresidentLegislativePayload) => void;
-  'game:chancellor-receive': (data: ChancellorLegislativePayload) => void;
+  /** The whole state, as this player may see it. */
+  state: (view: SessionView) => void;
+  notice: (data: { message: string }) => void;
+  /** The seat was removed, or taken over from another tab or device. */
+  'session:ended': (data: { reason: 'replaced' | 'removed' | 'closed'; message: string }) => void;
+  /** "Are you still there?": lets the server tell a live tab from a phone that died silently. */
+  'session:probe': (ack: (alive: true) => void) => void;
+
+  // One-off announcements. Missing one is harmless: `state` always has the outcome.
   'game:election-result': (data: ElectionResult) => void;
   'game:policy-enacted': (data: { policy: PolicyType; slot: number }) => void;
-  'game:policy-peek': (data: PolicyPeekPayload) => void;
-  'game:investigation-result': (data: InvestigationPayload) => void;
-  'game:executive-action-notification': (data: { action: ExecutiveAction; presidentName: string; targetName?: string }) => void;
-  'game:over': (data: GameOverPayload) => void;
   'game:chaos': (data: { enactedPolicy: PolicyType; slot: number }) => void;
-  'game:veto-request': () => void;
+  'game:investigation-result': (data: InvestigationPayload) => void;
+  'game:executive-action-notification': (data: {
+    action: ExecutiveAction;
+    presidentName: string;
+    targetName?: string;
+  }) => void;
 }

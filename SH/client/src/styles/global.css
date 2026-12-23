@@ -10,17 +10,16 @@
 
 html {
   -webkit-text-size-adjust: 100%;
+  background: var(--ink);
 }
 
 body {
   font-family: var(--font-body);
-  background:
-    radial-gradient(120% 60% at 50% 0%, #3a3430 0%, transparent 70%),
-    var(--color-charcoal);
-  background-attachment: fixed;
-  color: var(--color-parchment);
+  font-size: 1rem;
+  line-height: 1.4;
+  background: var(--ink);
+  color: var(--paper);
   min-height: 100dvh;
-  line-height: 1.5;
   -webkit-tap-highlight-color: transparent;
 }
 
@@ -28,14 +27,64 @@ body {
   min-height: 100dvh;
   display: flex;
   flex-direction: column;
-  align-items: center;
+}
+
+h1,
+h2,
+h3 {
+  font-family: var(--font-title);
+  font-weight: 400;
+  line-height: 1.05;
+}
+
+h1,
+h2,
+h3 {
+  text-wrap: balance;
+}
+
+p {
+  text-wrap: pretty;
+}
+
+button,
+input {
+  font: inherit;
+  color: inherit;
 }
 
 button {
   touch-action: manipulation;
+  cursor: pointer;
+  border: none;
+  background: none;
+}
+
+button:disabled {
+  cursor: default;
+}
+
+ul {
+  list-style: none;
 }
 
 img {
-  -webkit-user-drag: none;
+  display: block;
   user-select: none;
+  -webkit-user-drag: none;
+}
+
+:focus-visible {
+  outline: 3px solid var(--membership);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-delay: 0ms !important;
+    transition-duration: 0.01ms !important;
+  }
 }

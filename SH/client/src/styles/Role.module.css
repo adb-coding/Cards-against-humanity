@@ -1,0 +1,80 @@
+.gate,
+.shown {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1.1rem;
+  text-align: center;
+}
+
+.gate p {
+  max-width: 30ch;
+  font-size: 1.1rem;
+}
+
+.gateCard {
+  width: min(46vw, 190px);
+  height: auto;
+  transform: rotate(-3deg);
+}
+
+.shown > button {
+  align-self: stretch;
+}
+
+.details {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.6rem;
+  text-align: center;
+}
+
+.details p {
+  max-width: 36ch;
+}
+
+.cards {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+}
+
+.roleCard {
+  width: min(44vw, 200px);
+  height: auto;
+}
+
+.partyCard {
+  width: min(29vw, 132px);
+  height: auto;
+  margin-left: -0.9rem;
+  transform: rotate(6deg);
+}
+
+.role {
+  font-size: 2rem;
+}
+
+.intel {
+  width: 100%;
+  margin-top: 0.4rem;
+  border-top: 2px solid currentColor;
+}
+
+.intel > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.5rem 0;
+  text-align: left;
+}
+
+.intel > div + div {
+  border-top: 1px solid rgba(42, 42, 42, 0.3);
+}
+
+.intel dd {
+  font-weight: 600;
+  text-align: right;
+}

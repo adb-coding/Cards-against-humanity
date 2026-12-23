@@ -3,9 +3,13 @@ import { createServer } from 'node:http';
 import test from 'node:test';
 import { Server } from 'socket.io';
 import { io as connect } from 'socket.io-client';
-import { registerSocketHandlers } from '../src/socketHandler.js';
+import { TIMING, registerSocketHandlers } from '../src/socketHandler.js';
 
-const tick = () => new Promise((resolve) => setImmediate(resolve));
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+// One "minute" lasts 20 ms: the 15-minute timeout below is 300 ms.
+TIMING.minute = 20;
+TIMING.hostHandover = 40;
 
 test('a disconnected player keeps the seat until the timeout chosen by the host', async (t) => {
   const http = createServer();
@@ -21,11 +25,10 @@ test('a disconnected player keeps the seat until the timeout chosen by the host'
   });
 
   const waitFor = async (condition, label) => {
-    // Real clock through hrtime, because Date and setTimeout are mocked below.
-    const start = process.hrtime.bigint();
+    const start = Date.now();
     while (!condition()) {
-      if (process.hrtime.bigint() - start > 3_000_000_000n) assert.fail(`timed out waiting for: ${label}`);
-      await tick();
+      if (Date.now() - start > 3000) assert.fail(`timed out waiting for: ${label}`);
+      await sleep(2);
     }
   };
   const open = async () => {
@@ -58,15 +61,12 @@ test('a disconnected player keeps the seat until the timeout chosen by the host'
   anna.emit('game:start');
   await waitFor(() => dario.last['game:started'], 'started');
 
-  t.mock.timers.enable({ apis: ['setTimeout', 'Date'], now: Date.now() });
   const offline = (id) => anna.players.find((p) => p.id === id)?.isConnected === false;
   const session = bruno.last['room:joined'];
   bruno.disconnect();
   await waitFor(() => offline(session.playerId), 'Bruno offline');
-  t.mock.timers.tick(14 * 60_000);
-  await tick();
-  assert.equal(anna.players.length, 4, 'still seated after 14 minutes');
-  t.mock.timers.reset();
+  await sleep(5 * TIMING.minute);
+  assert.equal(anna.players.length, 4, 'still seated after 5 minutes');
 
   const back = await open();
   back.emit('player:reconnect', session);
@@ -77,12 +77,15 @@ test('a disconnected player keeps the seat until the timeout chosen by the host'
   carla.emit('room:leave');
   await waitFor(() => anna.players.length === 3, 'Carla left');
 
+  anna.emit('room:kick', { playerId: dario.last['room:joined'].playerId });
+  await waitFor(() => dario.last['room:left']?.message, 'Dario is told about it');
+  await waitFor(() => anna.players.length === 2, 'Dario is gone');
+
   // The host disappears: somebody else can move the game on.
-  t.mock.timers.enable({ apis: ['setTimeout', 'Date'], now: Date.now() });
   anna.disconnect();
   await waitFor(() => back.players.some((p) => p.isConnected === false), 'Anna offline');
-  t.mock.timers.tick(61_000);
   await waitFor(() => back.hostId === session.playerId, 'Bruno is the new host');
-  t.mock.timers.tick(15 * 60_000);
-  await waitFor(() => back.players.length === 2, 'Anna loses her seat after the timeout');
+  assert.equal(back.players.length, 2, 'Anna still has her seat');
+  await waitFor(() => back.players.length === 1, 'Anna loses her seat after the timeout');
+  await waitFor(() => back.last['room:backToLobby'], 'nobody left to play against: back to the lobby');
 });

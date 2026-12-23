@@ -3,11 +3,14 @@ import { RoomManager } from './game/RoomManager.js';
 import { GameEngine } from './game/GameEngine.js';
 import { availableOptions } from './data/index.js';
 
-const MINUTE = 60 * 1000;
-/** An unlimited seat timeout is checked again this often, in case the room has emptied. */
-const UNLIMITED_RECHECK_MS = 3 * 60 * MINUTE;
-/** An offline host is replaced by a connected player after this long, so the game can go on. */
-const HOST_HANDOVER_MS = MINUTE;
+/** Durations in milliseconds (shortened in tests). */
+export const TIMING = {
+  minute: 60_000,
+  /** An unlimited seat timeout is checked again this often, in case the room has emptied. */
+  unlimitedRecheck: 3 * 60 * 60_000,
+  /** An offline host is replaced by a connected player after this long, so the game can go on. */
+  hostHandover: 60_000,
+};
 
 function issueReconnectToken() {
   return randomBytes(32).toString('hex');
@@ -93,7 +96,7 @@ function buildRecoveryState(room, player) {
 function scheduleRemoval(io, room, player) {
   clearTimeout(player.disconnectTimer);
   const minutes = room.settings.seatTimeout;
-  const deadline = minutes > 0 ? player.disconnectedAt + minutes * MINUTE : Date.now() + UNLIMITED_RECHECK_MS;
+  const deadline = minutes > 0 ? player.disconnectedAt + minutes * TIMING.minute : Date.now() + TIMING.unlimitedRecheck;
   player.disconnectTimer = setTimeout(() => {
     const someoneHere = [...room.players.values()].some((p) => p.isConnected);
     if (minutes === 0 && someoneHere) scheduleRemoval(io, room, player);
@@ -112,7 +115,7 @@ function scheduleHostHandover(io, room) {
     if (!next) return; // whoever comes back first will take care of it
     room.hostId = next.id;
     io.to(room.code).emit('room:hostChanged', { newHostId: next.id });
-  }, HOST_HANDOVER_MS);
+  }, TIMING.hostHandover);
   room.hostTimer.unref();
 }
 

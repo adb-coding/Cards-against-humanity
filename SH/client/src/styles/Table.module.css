@@ -1,0 +1,402 @@
+.page {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  padding-top: calc(var(--topbar-h) + var(--safe-top));
+}
+
+/* ── Top bar ── */
+.topBar {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 40;
+  height: calc(var(--topbar-h) + var(--safe-top));
+  padding: var(--safe-top) 6px 0 14px;
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  background: var(--ink);
+}
+
+.me {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  min-width: 0;
+  min-height: 44px;
+  line-height: 1.15;
+}
+
+.me b {
+  max-width: 45vw;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 1.1rem;
+  font-weight: 600;
+}
+
+.me span {
+  color: var(--membership);
+  font-size: 0.875rem;
+  text-decoration: underline;
+  text-underline-offset: 0.15em;
+}
+
+.room {
+  margin-left: auto;
+  font-family: var(--font-title);
+  font-size: 1.35rem;
+  letter-spacing: 0.08em;
+}
+
+.menuBtn {
+  display: grid;
+  place-items: center;
+  width: 46px;
+  height: 46px;
+  color: inherit;
+}
+
+.menuSheet {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+/* ── Boards: two full-width bands of party colour ── */
+.table {
+  flex: 1;
+}
+
+.track {
+  padding: 0.5rem 12px 0.75rem;
+}
+
+.track header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-bottom: 0.35rem;
+}
+
+.track h2 {
+  font-size: 1.5rem;
+}
+
+.track header span {
+  font-size: 0.9rem;
+  text-align: right;
+}
+
+.track ol {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 5px;
+  list-style: none;
+}
+
+.track li {
+  --slot: var(--fascist);
+  position: relative;
+  aspect-ratio: 174 / 240;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.2rem;
+  border-radius: 4px;
+  background: var(--slot);
+  color: var(--fascist-deep);
+  text-align: center;
+}
+
+.track li span {
+  font-size: 0.72rem;
+  font-weight: 600;
+  line-height: 1.05;
+  max-width: min-content;
+  color: var(--ink-deep);
+}
+
+.liberal {
+  background: var(--liberal-deep);
+}
+
+/* One policy fewer than the Fascist board: same slots, centred. */
+.liberal ol {
+  grid-template-columns: repeat(5, 1fr);
+  padding: 0 8.5%;
+}
+
+.liberal h2 {
+  color: var(--liberal);
+}
+
+.liberal li {
+  --slot: var(--liberal);
+}
+
+.fascist {
+  background: var(--fascist-deep);
+}
+
+.fascist h2 {
+  color: #ff8a78;
+}
+
+/* Past the third policy the board itself turns dark, as on the printed one. */
+.track .danger {
+  --slot: #7a100c;
+  color: var(--fascist);
+}
+
+.track .danger span {
+  color: var(--paper);
+}
+
+.policy {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  animation: place 0.35s ease-out;
+}
+
+.emblem {
+  width: 72%;
+  height: auto;
+}
+
+.liberal .emblem {
+  filter: brightness(0.62);
+}
+
+@keyframes place {
+  from {
+    transform: translateY(-24px) scale(1.2);
+    opacity: 0;
+  }
+}
+
+.middle {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  padding: 0.45rem 14px;
+  font-size: 0.95rem;
+}
+
+.tracker {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-right: auto;
+}
+
+.tracker > span {
+  display: inline-flex;
+  gap: 4px;
+}
+
+.tracker i {
+  width: 13px;
+  height: 13px;
+  border: 2px solid var(--liberal);
+  border-radius: 50%;
+}
+
+.tracker .failed {
+  background: var(--liberal);
+}
+
+/* ── Government placards ── */
+.people {
+  padding: 0.75rem 12px 1rem;
+}
+
+.government {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+/* Framed like the ja! and nein ballots. */
+.government > div {
+  --plate: var(--paper);
+  --line: var(--ink);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-width: 0;
+  padding: 0.75rem 0.9rem 0.65rem;
+  border-radius: 6px;
+  background: var(--plate);
+  color: var(--line);
+  box-shadow: inset 0 0 0 4px var(--plate), inset 0 0 0 6px var(--line);
+  line-height: 1.15;
+}
+
+.government .chancellor {
+  --plate: var(--ink-deep);
+  --line: var(--paper);
+}
+
+.government span {
+  font-size: 0.9rem;
+}
+
+.government b {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: var(--font-title);
+  font-size: 1.45rem;
+  font-weight: 400;
+}
+
+.veto {
+  margin-top: 0.6rem;
+  color: var(--membership);
+}
+
+/* ── Players ── */
+.players {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px 8px;
+  margin-top: 0.7rem;
+}
+
+.player {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  width: 100%;
+  min-height: 54px;
+  padding: 0.3rem 0.4rem 0.3rem 0.7rem;
+  border: 2px solid transparent;
+  border-radius: 6px;
+  background: var(--ink-raised);
+  color: var(--paper);
+  text-align: left;
+}
+
+.who {
+  flex: 1;
+  min-width: 0;
+  line-height: 1.2;
+}
+
+.name {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.name b {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 1.05rem;
+  font-weight: 600;
+}
+
+.status {
+  display: block;
+  font-size: 0.875rem;
+  color: var(--paper-dim);
+}
+
+.roleIcon {
+  width: 30px;
+  height: 30px;
+}
+
+.bubble {
+  height: 26px;
+  width: auto;
+}
+
+.voted {
+  font-size: 0.9rem;
+  color: var(--paper-dim);
+}
+
+.dead {
+  background: none;
+  border: 2px dashed var(--ink-raised);
+}
+
+.dead .name b {
+  font-weight: 400;
+  text-decoration: line-through;
+  color: var(--paper-dim);
+}
+
+.ineligible {
+  opacity: 0.5;
+}
+
+.eligible {
+  border-color: var(--paper);
+  cursor: pointer;
+}
+
+.selected {
+  background: var(--paper);
+  color: var(--ink);
+}
+
+.selected .status {
+  color: inherit;
+}
+
+@media (min-width: 960px) {
+  .table {
+    display: grid;
+    grid-template-columns: minmax(0, 1.35fr) minmax(360px, 1fr);
+    gap: 1.25rem;
+    width: 100%;
+    max-width: 1240px;
+    margin: 0 auto;
+    padding: 1rem 1.25rem;
+    align-items: start;
+  }
+
+  .track {
+    padding: 0.9rem 1.1rem 1.1rem;
+  }
+
+  .track ol {
+    gap: 10px;
+  }
+
+  .track li span {
+    font-size: 0.95rem;
+  }
+
+  .track li svg {
+    width: 44px;
+    height: 44px;
+  }
+
+  .liberal {
+    border-radius: 8px 8px 0 0;
+  }
+
+  .fascist {
+    border-radius: 0 0 8px 8px;
+  }
+
+  .people {
+    padding: 0;
+  }
+}

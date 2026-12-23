@@ -1,61 +1,59 @@
-import type { DossierRevealPayload } from 'shared';
+import type { DossierRevealPayload, InvestigationPayload } from 'shared';
 import { partyCardImg, roleCardImg, ROLE_LABELS } from '../lib/assets.js';
-import styles from '../styles/RoleDetails.module.css';
+import styles from '../styles/Role.module.css';
 
 interface Props {
   dossier: DossierRevealPayload;
+  investigations?: InvestigationPayload[];
 }
 
-/** Secret role card, party membership card and whatever the player is allowed to know. */
-export function RoleDetails({ dossier }: Props) {
+/** Secret role card, party membership and everything the player is allowed to know. */
+export function RoleDetails({ dossier, investigations = [] }: Props) {
   const { you, knownFascists, knownHitler } = dossier;
-  const teamClass = you.team === 'liberal' ? styles.liberal : styles.fascist;
 
   return (
-    <div className={styles.wrap}>
+    <div className={styles.details}>
       <div className={styles.cards}>
-        <img
-          src={roleCardImg(you.role, you.name)}
-          alt={`Secret role: ${ROLE_LABELS[you.role]}`}
-          className={styles.roleCard}
-        />
-        <img
-          src={partyCardImg(you.team)}
-          alt={`Party membership: ${you.team}`}
-          className={styles.partyCard}
-        />
+        <img src={roleCardImg(you.role, you.name)} alt="" className={styles.roleCard} />
+        <img src={partyCardImg(you.team)} alt="" className={styles.partyCard} />
       </div>
-
-      <p className={styles.summary}>
-        You are <b className={teamClass}>{ROLE_LABELS[you.role]}</b>
-        {you.role !== 'liberal' && <> — a member of the <b className={teamClass}>Fascist</b> party</>}.
+      <h3 className={styles.role}>
+        You are {you.role === 'hitler' ? 'Hitler' : `a ${ROLE_LABELS[you.role]}`}
+      </h3>
+      <p>
+        {you.role === 'liberal'
+          ? 'Find the Fascists and stop them. You know nobody’s role but your own.'
+          : you.role === 'fascist'
+            ? 'Get Fascist policies enacted and protect Hitler. Your party card says Fascist.'
+            : knownFascists.length > 0
+              ? 'Look trustworthy. Your party card says Fascist.'
+              : 'Look trustworthy. The Fascists know who you are, but you do not know them.'}
       </p>
-
-      {you.role === 'liberal' && (
-        <p className={styles.note}>Find and stop the Fascists. Trust no one.</p>
-      )}
-
-      {(knownFascists.length > 0 || knownHitler) && (
-        <div className={styles.intel}>
-          {knownFascists.length > 0 && (
-            <div>
-              <div className={styles.intelHeading}>
-                {you.role === 'hitler' ? 'Your Fascist' : 'Fellow Fascists'}
-              </div>
-              <div className={styles.intelNames}>{knownFascists.join(', ')}</div>
-            </div>
-          )}
+      {(knownHitler || knownFascists.length > 0) && (
+        <dl className={styles.intel}>
           {knownHitler && (
             <div>
-              <div className={styles.intelHeading}>Hitler</div>
-              <div className={styles.intelNames}>{knownHitler}</div>
+              <dt>Hitler is</dt>
+              <dd>{knownHitler}</dd>
             </div>
           )}
-        </div>
+          {knownFascists.length > 0 && (
+            <div>
+              <dt>{you.role === 'hitler' ? 'Your Fascist is' : 'Fascists with you'}</dt>
+              <dd>{knownFascists.join(', ')}</dd>
+            </div>
+          )}
+        </dl>
       )}
-
-      {you.role === 'hitler' && knownFascists.length === 0 && (
-        <p className={styles.note}>You do not know who your Fascists are. They know you.</p>
+      {investigations.length > 0 && (
+        <dl className={styles.intel}>
+          {investigations.map((i) => (
+            <div key={i.targetId}>
+              <dt>You investigated {i.targetName}</dt>
+              <dd>{i.team === 'liberal' ? 'Liberal' : 'Fascist'} party</dd>
+            </div>
+          ))}
+        </dl>
       )}
     </div>
   );

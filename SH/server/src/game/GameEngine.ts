@@ -52,6 +52,8 @@ export class GameEngine {
   private lastVotes: Record<string, Vote> | null = null;
   private drawnPolicies: PolicyType[] = [];
   private chancellorPolicies: PolicyType[] = [];
+  /** The President refused the veto: this Chancellor must enact one of the two policies. */
+  private vetoRefused = false;
   private executiveActionTier: string;
   private specialElectionReturnIndex: number | null = null;
   private gameOver = false;
@@ -145,6 +147,7 @@ export class GameEngine {
     const player = this.playerInfo.get(playerId);
     if (!player || !player.isAlive) return { accepted: false, allVoted: false };
     if (this.phase !== 'election') return { accepted: false, allVoted: false };
+    if (vote !== 'ja' && vote !== 'nein') return { accepted: false, allVoted: false };
 
     this.votes.set(playerId, vote);
 
@@ -173,8 +176,9 @@ export class GameEngine {
     };
 
     if (passed) {
+      // The election tracker is only reset once a policy is enacted, so a vetoed
+      // agenda still counts on top of the elections that failed before it.
       this.chancellorId = this.chancellorCandidateId;
-      this.electionTracker = 0;
 
       // Check Hitler-as-chancellor win
       if (this.fascistPolicies >= FASCIST_POLICIES_FOR_HITLER_WIN) {
@@ -204,8 +208,10 @@ export class GameEngine {
     if (this.electionTracker < ELECTION_TRACKER_THRESHOLD) return { chaos: false };
 
     this.electionTracker = 0;
+    // Term limits are forgotten, including those of a government whose veto caused the chaos.
     this.previousPresidentId = null;
     this.previousChancellorId = null;
+    this.chancellorId = null;
 
     this.reshuffleDeckIfNeeded();
     const policy = this.drawPile.pop()!;
@@ -247,7 +253,7 @@ export class GameEngine {
 
   presidentDiscard(index: number): PolicyType[] | null {
     if (this.phase !== 'legislative-president') return null;
-    if (index < 0 || index > 2) return null;
+    if (!Number.isInteger(index) || index < 0 || index > 2) return null;
 
     const discarded = this.drawnPolicies.splice(index, 1)[0];
     this.discardPile.push(discarded);
@@ -265,7 +271,7 @@ export class GameEngine {
     executiveAction: ExecutiveAction;
   } | null {
     if (this.phase !== 'legislative-chancellor') return null;
-    if (index < 0 || index > 1) return null;
+    if (!Number.isInteger(index) || index < 0 || index > 1) return null;
 
     const enacted = this.chancellorPolicies[index];
     const discarded = this.chancellorPolicies[1 - index];
@@ -282,6 +288,8 @@ export class GameEngine {
   } {
     let slot: number;
     let executiveAction: ExecutiveAction = 'none';
+    this.electionTracker = 0;
+    this.vetoRefused = false;
 
     if (policy === 'liberal') {
       this.liberalPolicies++;
@@ -323,19 +331,26 @@ export class GameEngine {
     return this.fascistPolicies >= VETO_UNLOCK_FASCIST_POLICIES;
   }
 
+  /** The Chancellor may propose a veto once per agenda. */
+  get canVeto(): boolean {
+    return this.phase === 'legislative-chancellor' && this.vetoUnlocked && !this.vetoRefused;
+  }
+
   chancellorRequestVeto(): boolean {
     if (this.phase !== 'legislative-chancellor') return false;
-    if (!this.vetoUnlocked) return false;
+    if (!this.canVeto) return false;
     this.phase = 'veto-requested';
     return true;
   }
 
   presidentRespondToVeto(
     response: VetoResponse
-  ): { accepted: boolean; chaos?: boolean; chaosPolicy?: PolicyType; chaosSlot?: number } {
-    if (this.phase !== 'veto-requested') return { accepted: false };
+  ): { accepted: boolean; chaos?: boolean; chaosPolicy?: PolicyType; chaosSlot?: number } | null {
+    if (this.phase !== 'veto-requested') return null;
+    if (response !== 'accept' && response !== 'reject') return null;
 
     if (response === 'reject') {
+      this.vetoRefused = true;
       this.phase = 'legislative-chancellor';
       return { accepted: false };
     }
@@ -365,7 +380,7 @@ export class GameEngine {
     presidentId: string,
     targetId: string
   ): { targetName: string; team: Team } | null {
-    if (this.phase !== 'executive-action') return null;
+    if (this.getCurrentExecutiveAction() !== 'investigate-loyalty') return null;
     if (presidentId !== this.presidentId) return null;
     const target = this.playerInfo.get(targetId);
     if (!target || !target.isAlive || target.hasBeenInvestigated) return null;
@@ -376,7 +391,7 @@ export class GameEngine {
   }
 
   callSpecialElection(presidentId: string, targetId: string): boolean {
-    if (this.phase !== 'executive-action') return false;
+    if (this.getCurrentExecutiveAction() !== 'special-election') return false;
     if (presidentId !== this.presidentId) return false;
     const target = this.playerInfo.get(targetId);
     if (!target || !target.isAlive || targetId === presidentId) return false;
@@ -399,7 +414,7 @@ export class GameEngine {
     presidentId: string,
     targetId: string
   ): { hitlerKilled: boolean; targetName: string } | null {
-    if (this.phase !== 'executive-action') return null;
+    if (this.getCurrentExecutiveAction() !== 'execution') return null;
     if (presidentId !== this.presidentId) return null;
     const target = this.playerInfo.get(targetId);
     if (!target || !target.isAlive || targetId === presidentId) return null;
@@ -417,15 +432,15 @@ export class GameEngine {
     return { hitlerKilled: false, targetName: target.name };
   }
 
-  getPolicyPeek(): PolicyType[] {
+  private getPolicyPeek(): PolicyType[] {
     this.reshuffleDeckIfNeeded();
     // Peek at top 3 without removing
     const top = this.drawPile.slice(-3).reverse();
     return top;
   }
 
-  acknowledgePolicyPeek(): void {
-    // No state change needed other than advancing
+  acknowledgePolicyPeek(presidentId: string): boolean {
+    return presidentId === this.presidentId && this.getCurrentExecutiveAction() === 'policy-peek';
   }
 
   // --- Round management ---
@@ -439,6 +454,7 @@ export class GameEngine {
     }
     this.chancellorId = null;
     this.chancellorCandidateId = null;
+    this.vetoRefused = false;
 
     if (this.specialElectionReturnIndex !== null) {
       // Return to normal rotation after special election
@@ -501,7 +517,6 @@ export class GameEngine {
       chancellorCandidateId: this.chancellorCandidateId,
       chancellorId: this.chancellorId,
       vetoUnlocked: this.vetoUnlocked,
-      lastEnactedPolicy: null,
       executiveAction: currentAction,
       votedPlayerIds: this.phase === 'election' ? [...this.votes.keys()] : [],
       lastVotes: this.lastVotes,
@@ -524,6 +539,18 @@ export class GameEngine {
 
   getPhase(): GamePhase {
     return this.phase;
+  }
+
+  /** The policies `playerId` has to act on right now, if any. Nobody else may ever see them. */
+  getHandFor(playerId: string): PolicyType[] | null {
+    if (this.phase === 'legislative-president' && playerId === this.presidentId) return [...this.drawnPolicies];
+    if (this.phase === 'legislative-chancellor' && playerId === this.chancellorId) return [...this.chancellorPolicies];
+    return null;
+  }
+
+  getPeekFor(playerId: string): PolicyType[] | null {
+    if (playerId !== this.presidentId || this.getCurrentExecutiveAction() !== 'policy-peek') return null;
+    return this.getPolicyPeek();
   }
 
   isGameOver(): boolean {
@@ -552,15 +579,7 @@ export class GameEngine {
     return this.playerInfo.get(id)?.name ?? 'Unknown';
   }
 
-  getPlayerTeam(id: string): Team | null {
-    return this.playerInfo.get(id)?.team ?? null;
-  }
-
   isPlayerAlive(id: string): boolean {
     return this.playerInfo.get(id)?.isAlive ?? false;
-  }
-
-  getChancellorPolicies(): PolicyType[] {
-    return [...this.chancellorPolicies];
   }
 }
