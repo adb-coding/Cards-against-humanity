@@ -52,10 +52,17 @@ export const availableOptions = {
 /** Redraw allowance per player per game; -1 means unlimited. */
 export const REDRAW_OPTIONS = [0, 1, 3, -1];
 
+/**
+ * Room timeout, in minutes: how long a disconnected player keeps their seat.
+ * 0 = the seat is never given up while somebody else is still in the room.
+ */
+export const SEAT_TIMEOUT_OPTIONS = [2, 5, 15, 30, 60, 0];
+
 export const DEFAULT_SETTINGS = {
   lang: allCards.en ? 'en' : Object.keys(allCards)[0],
   expansions: ['base'],
   redraws: 1,
+  seatTimeout: 30,
 };
 
 /** Returns a valid settings object, falling back to defaults for anything unknown. */
@@ -67,7 +74,8 @@ export function sanitizeSettings(input = {}, current = DEFAULT_SETTINGS) {
     : current.expansions.filter((p) => packs[p]);
   if (expansions.length === 0) expansions = [Object.keys(packs).sort(packOrder)[0]];
   const redraws = REDRAW_OPTIONS.includes(input.redraws) ? input.redraws : current.redraws;
-  return { lang, expansions, redraws };
+  const seatTimeout = SEAT_TIMEOUT_OPTIONS.includes(input.seatTimeout) ? input.seatTimeout : current.seatTimeout;
+  return { lang, expansions, redraws, seatTimeout };
 }
 
 export function getDeck(lang, expansions = ['base']) {

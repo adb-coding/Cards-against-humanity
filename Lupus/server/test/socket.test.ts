@@ -8,12 +8,12 @@ import type { ClientToServerEvents, GameView, ServerToClientEvents, SessionInfo 
 import { registerSocketHandlers } from '../src/socket.js';
 import { FAST, waitFor } from './helpers.js';
 
-type Client = Socket<ServerToClientEvents, ClientToServerEvents> & { view?: GameView; ended?: string };
+type Client = Socket<ServerToClientEvents, ClientToServerEvents> & { view?: GameView; ended?: string; frozen?: boolean };
 
 test('a refresh or a dropped connection never loses the seat', async (t) => {
   const http = createServer();
   const io = new Server<ClientToServerEvents, ServerToClientEvents>(http, { path: '/lupus/socket.io' });
-  registerSocketHandlers(io, { ...FAST, actTimeout: 60_000, wolvesTimeout: 60_000, infoTimeout: 60_000 });
+  registerSocketHandlers(io, { ...FAST, probeTimeout: 100, actTimeout: 60_000, wolvesTimeout: 60_000, infoTimeout: 60_000 });
   await new Promise<void>((resolve) => http.listen(0, resolve));
   const url = `http://localhost:${(http.address() as AddressInfo).port}`;
 
@@ -28,6 +28,7 @@ test('a refresh or a dropped connection never loses the seat', async (t) => {
     const socket: Client = connect(url, { path: '/lupus/socket.io', transports: ['websocket'], forceNew: true });
     socket.on('state', (view) => (socket.view = view));
     socket.on('session:ended', (data) => (socket.ended = data.reason));
+    socket.on('session:probe', (ack) => !socket.frozen && ack(true));
     clients.push(socket);
     await waitFor(() => socket.connected, 'socket connected');
     return socket;
@@ -111,6 +112,15 @@ test('a refresh or a dropped connection never loses the seat', async (t) => {
     tab.emit('room:resume', { ...sessions[wolf], fromBackup: true }, ack as never),
   );
   assert.deepEqual(stolen, { ok: false, error: 'in-use' });
+  // ...unless that phone died without closing its connection: it does not answer the server any more.
+  const seerIndex = roles.indexOf('veggente');
+  sockets[seerIndex].frozen = true;
+  const reopened = await open();
+  const rescued = await request<{ ok: boolean }>((ack) =>
+    reopened.emit('room:resume', { ...sessions[seerIndex], fromBackup: true }, ack as never),
+  );
+  assert.ok(rescued.ok, 'the seat of a silent phone can be taken back at once');
+  sockets[seerIndex] = reopened;
   // ...while an explicit resume (same tab reloading) takes it over and closes the old connection.
   const takeover = await request<{ ok: boolean }>((ack) =>
     tab.emit('room:resume', { ...sessions[wolf], fromBackup: false }, ack as never),
@@ -127,5 +137,5 @@ test('a refresh or a dropped connection never loses the seat', async (t) => {
   seer.emit('night:ack', { step: 'veggente' });
   await waitFor(() => tab.view?.me?.action?.step === 'lupi', 'wolf called');
   tab.emit('night:act', { step: 'lupi', targetId: tab.view!.me!.action!.targets[0] });
-  await waitFor(() => other.view?.phase === 'dawn' || other.view?.phase === 'ended', 'night resolved');
+  await waitFor(() => tab.view?.phase === 'dawn' || tab.view?.phase === 'ended', 'night resolved');
 });

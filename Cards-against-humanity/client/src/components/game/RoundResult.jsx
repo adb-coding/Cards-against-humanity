@@ -1,4 +1,4 @@
-import socket from '../../socket.js';
+import socket, { leaveRoom } from '../../socket.js';
 import { MENU_URL } from '../../tableNight.js';
 
 export default function RoundResult({ players, scores, playerId, hostId, gameWinner }) {
@@ -32,7 +32,7 @@ export default function RoundResult({ players, scores, playerId, hostId, gameWin
           ) : (
             <p className="action-note">Waiting for the host to start a new game…</p>
           )}
-          <a className="btn btn--link" href={MENU_URL}>Leave to menu</a>
+          <button type="button" className="btn btn--link" onClick={() => leaveRoom(MENU_URL)}>Leave to menu</button>
         </div>
       </div>
     </div>

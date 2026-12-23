@@ -75,6 +75,18 @@ export function registerSocketHandlers(io: IO, timing: Timing = DEFAULT_TIMING):
     }
   }
 
+  /** Whether the connection holding a seat still answers. A phone that died silently does not. */
+  async function isAlive(socketId: string): Promise<boolean> {
+    const socket = io.sockets.sockets.get(socketId);
+    if (!socket) return false;
+    try {
+      await socket.timeout(timing.probeTimeout).emitWithAck('session:probe');
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
   const sweeper = setInterval(() => {
     const now = Date.now();
     for (const room of rooms.values()) {
@@ -119,14 +131,17 @@ export function registerSocketHandlers(io: IO, timing: Timing = DEFAULT_TIMING):
       ack({ ok: true, session: { roomCode: room.code, token: result.player.token } });
     });
 
-    socket.on('room:resume', (data, ack) => {
+    socket.on('room:resume', async (data, ack) => {
       if (typeof ack !== 'function') return;
+      const token = String(data?.token ?? '');
       const room = rooms.get(String(data?.roomCode ?? '').toUpperCase());
-      const player = room?.findByToken(String(data?.token ?? ''));
-      if (!room || !player) return ack({ ok: false, error: 'gone' });
-      if (data.fromBackup && player.socketId && player.socketId !== socket.id) {
+      const holder = room?.findByToken(token)?.socketId;
+      if (data?.fromBackup && holder && holder !== socket.id && (await isAlive(holder))) {
         return ack({ ok: false, error: 'in-use' });
       }
+      // Looked up again: the seat may have gone while we were waiting for the other tab.
+      const player = room?.findByToken(token);
+      if (!room || !player || !socket.connected) return ack({ ok: false, error: 'gone' });
       seat(socket, room, player);
       ack({ ok: true });
     });

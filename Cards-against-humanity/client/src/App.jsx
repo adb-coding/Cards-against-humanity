@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import socket from './socket.js';
+import socket, { clearSession, loadSession, saveSession } from './socket.js';
 import LobbyScreen from './components/lobby/LobbyScreen.jsx';
 import WaitingRoom from './components/lobby/WaitingRoom.jsx';
 import GameScreen from './components/game/GameScreen.jsx';
@@ -48,26 +48,37 @@ export default function App() {
     const update = (fn) => setGameState((s) => ({ ...s, ...fn(s) }));
 
     const recoverSession = () => {
-      let saved;
-      try {
-        saved = JSON.parse(localStorage.getItem('table-night-cah-session') || 'null');
-      } catch {
-        localStorage.removeItem('table-night-cah-session');
-      }
+      const saved = loadSession();
       if (saved?.roomCode && saved?.playerId && saved?.reconnectToken) {
         socket.emit('player:reconnect', saved);
       }
     };
+
+    const backToStart = (message) => {
+      clearSession();
+      setGameState((s) => ({ ...initialState, availableOptions: s.availableOptions, error: message ?? null }));
+      setScreen('lobby');
+    };
+
+    // Unlocking the phone: don't wait for the next retry or for the heartbeat to notice a dead connection.
+    const onVisible = () => {
+      if (document.visibilityState !== 'visible') return;
+      if (!socket.connected) {
+        socket.disconnect().connect();
+        return;
+      }
+      socket.timeout(4000).emit('player:ping', (err) => {
+        if (err && socket.connected) socket.disconnect().connect();
+      });
+    };
+    document.addEventListener('visibilitychange', onVisible);
 
     on('connect', recoverSession);
     on('room:options', (options) => update(() => ({ availableOptions: options })));
 
     // ── Room events ──────────────────────────────────────────────────────
     on('room:created', (data) => {
-      localStorage.setItem('table-night-cah-session', JSON.stringify({
-        roomCode: data.roomCode, playerId: data.playerId,
-        playerName: data.playerName, reconnectToken: data.reconnectToken,
-      }));
+      saveSession(data);
       update(() => ({
         roomCode: data.roomCode,
         playerId: data.playerId,
@@ -81,10 +92,7 @@ export default function App() {
     });
 
     on('room:joined', (data) => {
-      localStorage.setItem('table-night-cah-session', JSON.stringify({
-        roomCode: data.roomCode, playerId: data.playerId,
-        playerName: data.playerName, reconnectToken: data.reconnectToken,
-      }));
+      saveSession(data);
       update(() => ({
         roomCode: data.roomCode,
         playerId: data.playerId,
@@ -129,14 +137,10 @@ export default function App() {
     });
 
     on('player:reconnectFailed', ({ message }) => {
-      localStorage.removeItem('table-night-cah-session');
-      setGameState((s) => ({
-        ...initialState,
-        availableOptions: s.availableOptions,
-        error: message || 'Your previous game session is no longer available. Please join again.',
-      }));
-      setScreen('lobby');
+      backToStart(message || 'Your previous game session is no longer available. Please join again.');
     });
+    // `message` is only set when the host removed us; leaving on purpose needs no explanation.
+    on('room:left', ({ message }) => backToStart(message));
 
     on('room:settings', ({ settings }) => update(() => ({ settings })));
     on('room:playerJoined', ({ players }) => update(() => ({ players })));
@@ -234,6 +238,7 @@ export default function App() {
     socket.connect();
 
     return () => {
+      document.removeEventListener('visibilitychange', onVisible);
       socket.removeAllListeners();
       socket.disconnect();
     };

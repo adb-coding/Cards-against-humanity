@@ -4,6 +4,9 @@ import { clearSession, loadSession, saveSession } from './session.js';
 import { socket } from './socket.js';
 import { savePlayerName } from './tableNight.js';
 
+/** How long to wait for the server to give the seat back before reconnecting from scratch. */
+const RESUME_TIMEOUT = 5000;
+
 type Status = 'connecting' | 'home' | 'room';
 
 interface Notice {
@@ -66,13 +69,25 @@ export function LupusProvider({ children }: { children: ReactNode }) {
       // Every (re)connection gets a new socket id: ask for our seat back.
       const saved = loadSession();
       if (!saved) return toHome();
-      socket.emit('room:resume', { ...saved.session, fromBackup: saved.fromBackup }, (res) => {
+      socket.timeout(RESUME_TIMEOUT).emit('room:resume', { ...saved.session, fromBackup: saved.fromBackup }, (err, res) => {
+        if (err) {
+          // No answer: the connection is dead even if it looks open. Start over, keeping the seat.
+          if (socket.connected) socket.disconnect().connect();
+          return;
+        }
         if (res.ok) return; // the state follows
         // 'in-use': the saved seat is open in another tab, leave it alone.
         clearSession(res.error === 'in-use' ? 'tab' : 'all');
         toHome();
       });
     };
+    // Unlocking the phone: don't wait for the next retry or for the heartbeat to notice a dead connection.
+    const onVisible = () => {
+      if (document.visibilityState !== 'visible') return;
+      if (!socket.connected) socket.disconnect().connect();
+      else if (loadSession()) onConnect();
+    };
+    const onProbe = (ack: (alive: true) => void) => ack(true);
     const onDisconnect = () => setOnline(false);
     const onState = (next: GameView) => {
       setClockOffset(next.now - Date.now());
@@ -91,6 +106,8 @@ export function LupusProvider({ children }: { children: ReactNode }) {
     socket.on('state', onState);
     socket.on('notice', onNotice);
     socket.on('session:ended', onEnded);
+    socket.on('session:probe', onProbe);
+    document.addEventListener('visibilitychange', onVisible);
     socket.connect();
 
     return () => {
@@ -99,6 +116,8 @@ export function LupusProvider({ children }: { children: ReactNode }) {
       socket.off('state', onState);
       socket.off('notice', onNotice);
       socket.off('session:ended', onEnded);
+      socket.off('session:probe', onProbe);
+      document.removeEventListener('visibilitychange', onVisible);
       socket.disconnect();
     };
   }, [showNotice]);

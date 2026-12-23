@@ -2,6 +2,7 @@ import { randomInt, randomUUID } from 'node:crypto';
 import {
   MAX_PLAYERS,
   ROLES,
+  SEAT_TIMEOUT_OPTIONS,
   checkDeck,
   deckCounts,
   recommendedRoles,
@@ -41,10 +42,10 @@ export interface Timing {
   audioExtra: number;
   /** How long the host must be offline before another player may take over. */
   hostClaimAfter: number;
-  /** Lobby only: offline players are dropped after this long. */
-  lobbyDropAfter: number;
-  /** A game nobody is connected to is deleted after this long. */
+  /** With an unlimited room timeout, a room nobody is connected to is still deleted after this long. */
   idleRoomTtl: number;
+  /** How long a tab has to prove it is alive before another one may take its seat. */
+  probeTimeout: number;
 }
 
 export const DEFAULT_TIMING: Timing = {
@@ -57,8 +58,8 @@ export const DEFAULT_TIMING: Timing = {
   settleMax: 3_500,
   audioExtra: 6_000,
   hostClaimAfter: 20_000,
-  lobbyDropAfter: 5 * 60_000,
   idleRoomTtl: 3 * 60 * 60_000,
+  probeTimeout: 2_000,
 };
 
 export interface Player {
@@ -242,6 +243,7 @@ export class Room {
       audio: 'off',
       secretVote: false,
       discussionSeconds: 180,
+      seatTimeoutMinutes: 30,
       autoRoles: true,
       roles: recommendedRoles(1),
     };
@@ -351,6 +353,8 @@ export class Room {
   /** Binds a socket to a seat. Returns the socket that previously held it, if any. */
   attach(player: Player, socketId: string): string | null {
     const previous = player.socketId && player.socketId !== socketId ? player.socketId : null;
+    // Nobody was being held up while the whole village was away: the others get their full time again.
+    if (!this.active.some((p) => p.socketId)) this.restartOfflineClocks();
     player.socketId = socketId;
     player.offlineSince = null;
     this.changed();
@@ -420,24 +424,30 @@ export class Room {
     return null;
   }
 
-  /** Periodic cleanup. Returns true when the room should be deleted. */
+  private restartOfflineClocks(): void {
+    const now = Date.now();
+    for (const p of this.active) if (!p.socketId) p.offlineSince = now;
+  }
+
+  /** Periodic cleanup: applies the room timeout. Returns true when the room should be deleted. */
   sweep(now: number): boolean {
-    if (this.phase === 'lobby') {
-      const stale = this.players.filter(
-        (p) => !p.socketId && p.offlineSince !== null && now - p.offlineSince > this.timing.lobbyDropAfter,
-      );
-      if (stale.length > 0) {
-        this.players = this.players.filter((p) => !stale.includes(p));
-        this.ensureHost();
-        this.refreshAutoRoles();
-        this.changed();
-      }
-    }
+    const minutes = this.settings.seatTimeoutMinutes;
+    const timeout = minutes > 0 ? minutes * 60_000 : Infinity;
+    const awayFor = (p: Player) => (p.socketId || p.offlineSince === null ? 0 : now - p.offlineSince);
     const active = this.active;
     if (active.length === 0) return true;
-    if (active.some((p) => p.socketId)) return false;
-    const lastSeen = Math.max(...active.map((p) => p.offlineSince ?? now));
-    return now - lastSeen > this.timing.idleRoomTtl;
+    if (!active.some((p) => p.socketId)) {
+      // Everybody is away: seats expire together with the room.
+      return Math.min(...active.map(awayFor)) > Math.min(timeout, this.timing.idleRoomTtl);
+    }
+    // During a game only the living hold the others up. The human narrator is never removed here,
+    // because the game would end: the others can take over with `claimHost`, or wait.
+    const holdsUpOthers = (p: Player) =>
+      this.phase === 'lobby' || (this.phase !== 'ended' && p.alive && p.id !== this.narratorId);
+    for (const player of active) {
+      if (awayFor(player) > timeout && holdsUpOthers(player)) this.leave(player.id);
+    }
+    return this.isEmpty;
   }
 
   dispose(): void {
@@ -459,6 +469,9 @@ export class Room {
     if (typeof patch.secretVote === 'boolean') s.secretVote = patch.secretVote;
     if (typeof patch.discussionSeconds === 'number' && Number.isFinite(patch.discussionSeconds)) {
       s.discussionSeconds = Math.min(900, Math.max(0, Math.round(patch.discussionSeconds)));
+    }
+    if (SEAT_TIMEOUT_OPTIONS.includes(patch.seatTimeoutMinutes as number)) {
+      s.seatTimeoutMinutes = patch.seatTimeoutMinutes as number;
     }
     if (patch.roles) {
       s.roles = sanitizeRoles(patch.roles, s.roles);
@@ -600,6 +613,7 @@ export class Room {
     this.round = 0;
     this.log = [];
     this.discussionEndsAt = null;
+    this.restartOfflineClocks();
     this.ensureHost();
     this.refreshAutoRoles();
   }

@@ -1,4 +1,4 @@
-export default function PlayerStrip({ players, scores, czarId, playerId, phase, submittedIds, winnerId }) {
+export default function PlayerStrip({ players, scores, czarId, playerId, phase, submittedIds, winnerId, onRemove }) {
   const status = (p) => {
     if (p.isConnected === false) return { cls: 'busy', label: 'Reconnecting' };
     if (p.id === czarId) return { cls: 'czar', label: phase === 'reading' ? 'Reading' : phase === 'judging' ? 'Judging' : 'Czar' };
@@ -35,6 +35,11 @@ export default function PlayerStrip({ players, scores, czarId, playerId, phase, 
                 </span>
               )}
             </span>
+            {onRemove && p.isConnected === false && p.id !== playerId && (
+              <button type="button" className="chip-remove" onClick={() => onRemove(p)}>
+                Remove
+              </button>
+            )}
           </li>
         );
       })}
