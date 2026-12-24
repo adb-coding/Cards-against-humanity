@@ -16,6 +16,7 @@ export class Room {
     this.submissionOrder = [];
     this.revealed = new Set();
     this.roundWinner = null;
+    this.hostTimer = null;
     this.applySettings(options);
     this.players = new Map();
     this.addPlayer(hostId, hostName, reconnectToken, hostSocketId);
@@ -32,7 +33,7 @@ export class Room {
   addPlayer(id, name, reconnectToken = null, socketId = null) {
     this.players.set(id, {
       id, name, hand: [], score: 0, redrawsUsed: 0,
-      isConnected: true, socketId, reconnectToken, disconnectTimer: null,
+      isConnected: true, socketId, reconnectToken, disconnectTimer: null, disconnectedAt: null,
     });
   }
 

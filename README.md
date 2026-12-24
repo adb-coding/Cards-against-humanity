@@ -35,7 +35,7 @@ Both games follow the same conventions:
 ```bash
 npm install     # once, from this folder
 npm run dev     # gateway :3001, menu :5173, CAH :5174/cah/, SH :5175/sh/, Lupus :5176/lupus/
-npm test        # Lupus in Tabula game-logic tests
+npm test        # rules and reconnection tests of all three games
 ```
 
 Open http://localhost:5173.
@@ -52,6 +52,20 @@ Netlify only serves static files, and the games need a long-lived WebSocket serv
    - Health check: `GET /health`
 2. **Frontend** on Netlify, from the repository root (`netlify.toml` sets the build command and `dist/` as the publish folder):
    - Env: `VITE_SERVER_URL=https://<your-backend-host>` (without any path)
+
+## Disconnections and the room timeout
+
+A seat belongs to a secret token kept in the browser, not to the socket, in all three games: locking the phone, reloading the page or losing coverage brings the player straight back to the same seat, role and cards. When the screen is unlocked the client checks the connection at once instead of waiting for the heartbeat.
+
+The host picks the **room timeout** in the lobby: how long an absent player keeps the seat (2, 5, 15, 30 or 60 minutes, or never; 30 by default). When everybody is away, the room itself closes after the same time (after 3 hours with "never"). If the seat is lost during a game:
+
+| Game | What happens |
+|---|---|
+| Cards Against Humanity | the round is skipped and the others go on |
+| Secret Hitler | the game stops and everyone returns to the lobby, because the secret roles no longer add up (executed players hold nobody up, so they are never dropped) |
+| Lupus in Tabula | the character leaves the village; dead players and the human narrator are never dropped |
+
+State lives in the memory of the backend: restarting it, or a host that puts idle services to sleep, closes every room.
 
 ## Lupus in Tabula
 

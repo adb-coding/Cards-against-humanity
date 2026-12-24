@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import socket from '../../socket.js';
+import socket, { leaveRoom } from '../../socket.js';
 import { MENU_URL } from '../../tableNight.js';
 import SettingsPanel from './SettingsPanel.jsx';
 
@@ -20,7 +20,7 @@ export default function WaitingRoom({ gameState }) {
 
   return (
     <div className="screen">
-      <a href={MENU_URL} className="menu-link">← All games</a>
+      <button type="button" className="menu-link" onClick={() => leaveRoom(MENU_URL)}>← Leave room</button>
 
       <div className="waiting">
         <button type="button" className="code-box" onClick={copyCode} aria-label={`Room code ${roomCode}, tap to copy`}>
@@ -41,6 +41,16 @@ export default function WaitingRoom({ gameState }) {
                 {p.id === playerId && <span className="tag tag--you">You</span>}
                 {p.id === hostId && <span className="tag tag--host">Host</span>}
                 {p.isConnected === false && <span className="tag">Reconnecting…</span>}
+                {isHost && p.id !== playerId && (
+                  <button
+                    type="button"
+                    className="kick"
+                    aria-label={`Remove ${p.name}`}
+                    onClick={() => window.confirm(`Remove ${p.name} from the room?`) && socket.emit('room:kick', { playerId: p.id })}
+                  >
+                    ✕
+                  </button>
+                )}
               </li>
             ))}
           </ul>

@@ -1,8 +1,16 @@
-import type { ExecutiveAction } from './types.js';
+import type { ExecutiveAction, RoomSettings } from './types.js';
 
 export const MIN_PLAYERS = 5;
 export const MAX_PLAYERS = 10;
 export const HITLER_KNOWS_FASCISTS_MAX_PLAYERS = 6;
+
+/**
+ * Room timeout choices, in minutes: how long a disconnected player keeps their seat.
+ * 0 = the seat is never given up while somebody else is still in the room.
+ */
+export const SEAT_TIMEOUT_OPTIONS = [2, 5, 15, 30, 60, 0];
+
+export const DEFAULT_SETTINGS: RoomSettings = { seatTimeoutMinutes: 30 };
 
 /** Maps player count to { liberals, fascists, hitler: 1 } */
 export const ROLE_DISTRIBUTION: Record<number, { liberals: number; fascists: number }> = {

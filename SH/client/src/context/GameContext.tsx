@@ -1,195 +1,51 @@
-import { createContext, useContext, useEffect, useReducer, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type {
-  LobbyPlayer,
-  DossierRevealPayload,
-  GameBoardState,
   ElectionResult,
-  PolicyType,
-  GameOverPayload,
+  ExecutiveAction,
   InvestigationPayload,
-  Vote,
+  PolicyType,
+  RoomSettings,
+  SessionInfo,
+  SessionView,
   VetoResponse,
+  Vote,
 } from 'shared';
+import { clearSession, loadSession, saveSession } from '../session.js';
 import { socket } from '../socket.js';
 import { savePlayerName } from '../tableNight.js';
 
-type Screen = 'menu' | 'lobby' | 'dossier-reveal' | 'game-board';
+/** How long to wait for the server to give the seat back before reconnecting from scratch. */
+const RESUME_TIMEOUT = 5000;
 
-interface GameState {
-  screen: Screen;
-  roomCode: string | null;
-  players: LobbyPlayer[];
-  isHost: boolean;
-  dossier: DossierRevealPayload | null;
-  error: string | null;
-  boardState: GameBoardState | null;
-  electionResult: ElectionResult | null;
-  presidentPolicies: PolicyType[] | null;
-  chancellorPolicies: PolicyType[] | null;
-  canVeto: boolean;
-  policyPeekPolicies: PolicyType[] | null;
-  investigationResult: InvestigationPayload | null;
-  gameOverData: GameOverPayload | null;
-  lastEnactedNotification: { policy: PolicyType; slot: number } | null;
-  chaosNotification: { enactedPolicy: PolicyType; slot: number } | null;
-  vetoRequested: boolean;
-  executiveActionNotification: { action: string; presidentName: string; targetName?: string } | null;
-}
-
-type Action =
-  | { type: 'LOBBY_CREATED'; roomCode: string; players: LobbyPlayer[] }
-  | { type: 'LOBBY_JOINED'; roomCode: string; players: LobbyPlayer[] }
-  | { type: 'PLAYERS_UPDATED'; players: LobbyPlayer[] }
-  | { type: 'GAME_STARTED' }
-  | { type: 'DOSSIER_REVEAL'; dossier: DossierRevealPayload }
-  | { type: 'ERROR'; message: string }
-  | { type: 'CLEAR_ERROR' }
-  | { type: 'BACK_TO_MENU' }
-  | { type: 'ENTER_GAME_BOARD' }
-  | { type: 'BOARD_STATE_UPDATE'; boardState: GameBoardState }
-  | { type: 'ELECTION_RESULT'; result: ElectionResult }
-  | { type: 'PRESIDENT_DRAW'; policies: PolicyType[] }
-  | { type: 'CHANCELLOR_RECEIVE'; policies: PolicyType[]; canVeto: boolean }
-  | { type: 'POLICY_ENACTED'; policy: PolicyType; slot: number }
-  | { type: 'POLICY_PEEK'; policies: PolicyType[] }
-  | { type: 'INVESTIGATION_RESULT'; result: InvestigationPayload }
-  | { type: 'VETO_REQUESTED' }
-  | { type: 'GAME_OVER'; data: GameOverPayload }
-  | { type: 'CHAOS'; enactedPolicy: PolicyType; slot: number }
-  | { type: 'EXECUTIVE_ACTION_NOTIFICATION'; action: string; presidentName: string; targetName?: string }
-  | { type: 'CLEAR_MODAL' }
-  | { type: 'CLEAR_TOAST' };
-
-const initialState: GameState = {
-  screen: 'menu',
-  roomCode: null,
-  players: [],
-  isHost: false,
-  dossier: null,
-  error: null,
-  boardState: null,
-  electionResult: null,
-  presidentPolicies: null,
-  chancellorPolicies: null,
-  canVeto: false,
-  policyPeekPolicies: null,
-  investigationResult: null,
-  gameOverData: null,
-  lastEnactedNotification: null,
-  chaosNotification: null,
-  vetoRequested: false,
-  executiveActionNotification: null,
-};
-
-function reducer(state: GameState, action: Action): GameState {
-  switch (action.type) {
-    case 'LOBBY_CREATED':
-      return {
-        ...state,
-        screen: 'lobby',
-        roomCode: action.roomCode,
-        players: action.players,
-        isHost: true,
-        error: null,
-      };
-    case 'LOBBY_JOINED':
-      return {
-        ...state,
-        screen: 'lobby',
-        roomCode: action.roomCode,
-        players: action.players,
-        isHost: false,
-        error: null,
-      };
-    case 'PLAYERS_UPDATED':
-      return {
-        ...state,
-        players: action.players,
-        isHost: action.players.some((p) => p.id === socket.id && p.isHost),
-      };
-    case 'GAME_STARTED':
-      return {
-        ...state,
-        screen: 'dossier-reveal',
-        dossier: null,
-        boardState: null,
-        electionResult: null,
-        presidentPolicies: null,
-        chancellorPolicies: null,
-        canVeto: false,
-        policyPeekPolicies: null,
-        investigationResult: null,
-        gameOverData: null,
-        lastEnactedNotification: null,
-        chaosNotification: null,
-        vetoRequested: false,
-        executiveActionNotification: null,
-      };
-    case 'DOSSIER_REVEAL':
-      return { ...state, dossier: action.dossier };
-    case 'ERROR':
-      return { ...state, error: action.message };
-    case 'CLEAR_ERROR':
-      return { ...state, error: null };
-    case 'BACK_TO_MENU':
-      return { ...initialState };
-    case 'ENTER_GAME_BOARD':
-      return { ...state, screen: 'game-board' };
-    case 'BOARD_STATE_UPDATE': {
-      // Private hands only survive while their phase lasts; unrelated updates
-      // (e.g. vote progress) must not wipe them.
-      const phase = action.boardState.phase;
-      return {
-        ...state,
-        boardState: action.boardState,
-        presidentPolicies: phase === 'legislative-president' ? state.presidentPolicies : null,
-        chancellorPolicies: phase === 'legislative-chancellor' || phase === 'veto-requested' ? state.chancellorPolicies : null,
-        canVeto: phase === 'legislative-chancellor' ? state.canVeto : false,
-        vetoRequested: phase === 'veto-requested' ? state.vetoRequested : false,
-      };
-    }
-    case 'ELECTION_RESULT':
-      return { ...state, electionResult: action.result };
-    case 'PRESIDENT_DRAW':
-      return { ...state, presidentPolicies: action.policies };
-    case 'CHANCELLOR_RECEIVE':
-      return { ...state, chancellorPolicies: action.policies, canVeto: action.canVeto };
-    case 'POLICY_ENACTED':
-      return { ...state, lastEnactedNotification: { policy: action.policy, slot: action.slot } };
-    case 'POLICY_PEEK':
-      return { ...state, policyPeekPolicies: action.policies };
-    case 'INVESTIGATION_RESULT':
-      return { ...state, investigationResult: action.result };
-    case 'VETO_REQUESTED':
-      return { ...state, vetoRequested: true };
-    case 'GAME_OVER':
-      return { ...state, gameOverData: action.data };
-    case 'CHAOS':
-      return { ...state, chaosNotification: { enactedPolicy: action.enactedPolicy, slot: action.slot } };
-    case 'EXECUTIVE_ACTION_NOTIFICATION':
-      return { ...state, executiveActionNotification: { action: action.action, presidentName: action.presidentName, targetName: action.targetName } };
-    case 'CLEAR_MODAL':
-      return {
-        ...state,
-        electionResult: null,
-        lastEnactedNotification: null,
-        chaosNotification: null,
-        policyPeekPolicies: null,
-        investigationResult: null,
-      };
-    case 'CLEAR_TOAST':
-      return { ...state, executiveActionNotification: null };
-    default:
-      return state;
-  }
-}
+/** Something that just happened, shown full screen one at a time. */
+export type Announcement = { id: number } & (
+  | { kind: 'election'; result: ElectionResult }
+  | { kind: 'policy'; policy: PolicyType; slot: number }
+  | { kind: 'chaos'; policy: PolicyType; slot: number }
+  | { kind: 'execution'; presidentName: string; targetName: string }
+  | { kind: 'investigation'; report: InvestigationPayload }
+);
+type NewAnnouncement = Announcement extends infer A ? (A extends unknown ? Omit<A, 'id'> : never) : never;
 
 interface GameContextValue {
-  state: GameState;
-  dispatch: React.Dispatch<Action>;
+  status: 'connecting' | 'menu' | 'room';
+  /** False while the socket is reconnecting. */
+  online: boolean;
+  view: SessionView | null;
+  announcement: Announcement | null;
+  dismissAnnouncement: () => void;
+  notice: { id: number; message: string } | null;
+  dismissNotice: () => void;
+  error: string | null;
+  busy: boolean;
   createGame: (name: string) => void;
   joinGame: (name: string, roomCode: string) => void;
+  leaveRoom: () => void;
+  updateSettings: (patch: Partial<RoomSettings>) => void;
+  kick: (playerId: string) => void;
   startGame: () => void;
+  endGame: () => void;
+  playAgain: () => void;
   dossierReady: () => void;
   nominateChancellor: (targetId: string) => void;
   castVote: (vote: Vote) => void;
@@ -201,148 +57,172 @@ interface GameContextValue {
   specialElection: (targetId: string) => void;
   executePlayer: (targetId: string) => void;
   policyPeekAcknowledge: () => void;
-  playAgain: () => void;
-  leaveRoom: () => void;
 }
 
 const GameContext = createContext<GameContextValue | null>(null);
 
+function describeAction(action: ExecutiveAction, president: string, target?: string): string | null {
+  switch (action) {
+    case 'investigate-loyalty':
+      return target ? `President ${president} has seen ${target}’s party membership.` : null;
+    case 'special-election':
+      return target ? `Special election: ${target} is the next President.` : null;
+    default:
+      return null; // the board already says whose move it is
+  }
+}
+
 export function GameProvider({ children }: { children: ReactNode }) {
-  const [state, dispatch] = useReducer(reducer, initialState);
+  const [status, setStatus] = useState<GameContextValue['status']>('connecting');
+  const [online, setOnline] = useState(false);
+  const [view, setView] = useState<SessionView | null>(null);
+  const [queue, setQueue] = useState<Announcement[]>([]);
+  const [notice, setNotice] = useState<GameContextValue['notice']>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const seq = useRef(0);
+
+  const showNotice = useCallback((message: string) => setNotice({ id: ++seq.current, message }), []);
 
   useEffect(() => {
-    socket.on('lobby:created', (data) => {
-      dispatch({ type: 'LOBBY_CREATED', roomCode: data.roomCode, players: data.players });
-    });
-    socket.on('lobby:joined', (data) => {
-      dispatch({ type: 'LOBBY_JOINED', roomCode: data.roomCode, players: data.players });
-    });
-    socket.on('lobby:player-joined', (data) => {
-      dispatch({ type: 'PLAYERS_UPDATED', players: data.players });
-    });
-    socket.on('lobby:player-left', (data) => {
-      dispatch({ type: 'PLAYERS_UPDATED', players: data.players });
-    });
-    socket.on('lobby:error', (data) => {
-      dispatch({ type: 'ERROR', message: data.message });
-    });
-    socket.on('game:started', () => {
-      dispatch({ type: 'GAME_STARTED' });
-    });
-    socket.on('game:dossier-reveal', (data) => {
-      dispatch({ type: 'DOSSIER_REVEAL', dossier: data });
-    });
-    socket.on('game:state-update', (data) => {
-      dispatch({ type: 'BOARD_STATE_UPDATE', boardState: data });
-    });
-    socket.on('game:election-result', (data) => {
-      dispatch({ type: 'ELECTION_RESULT', result: data });
-    });
-    socket.on('game:president-draw', (data) => {
-      dispatch({ type: 'PRESIDENT_DRAW', policies: data.drawnPolicies });
-    });
-    socket.on('game:chancellor-receive', (data) => {
-      dispatch({ type: 'CHANCELLOR_RECEIVE', policies: data.receivedPolicies, canVeto: data.canVeto });
-    });
-    socket.on('game:policy-enacted', (data) => {
-      dispatch({ type: 'POLICY_ENACTED', policy: data.policy, slot: data.slot });
-    });
-    socket.on('game:policy-peek', (data) => {
-      dispatch({ type: 'POLICY_PEEK', policies: data.topPolicies });
-    });
-    socket.on('game:investigation-result', (data) => {
-      dispatch({ type: 'INVESTIGATION_RESULT', result: data });
-    });
-    socket.on('game:veto-request', () => {
-      dispatch({ type: 'VETO_REQUESTED' });
-    });
-    socket.on('game:over', (data) => {
-      dispatch({ type: 'GAME_OVER', data });
-    });
-    socket.on('game:chaos', (data) => {
-      dispatch({ type: 'CHAOS', enactedPolicy: data.enactedPolicy, slot: data.slot });
-    });
-    socket.on('game:executive-action-notification', (data) => {
-      dispatch({ type: 'EXECUTIVE_ACTION_NOTIFICATION', action: data.action, presidentName: data.presidentName, targetName: data.targetName });
-    });
+    const announce = (item: NewAnnouncement) =>
+      setQueue((q) => [...q, { ...item, id: ++seq.current } as Announcement]);
+    const toMenu = () => {
+      setView(null);
+      setQueue([]);
+      setStatus('menu');
+    };
 
+    const onConnect = () => {
+      setOnline(true);
+      // Every (re)connection gets a new socket id: ask for our seat back.
+      const saved = loadSession();
+      if (!saved) return toMenu();
+      socket.timeout(RESUME_TIMEOUT).emit('room:resume', { ...saved.session, fromBackup: saved.fromBackup }, (err, res) => {
+        if (err) {
+          // No answer: the connection is dead even if it looks open. Start over, keeping the seat.
+          if (socket.connected) socket.disconnect().connect();
+          return;
+        }
+        if (res.ok) return; // the state follows
+        // 'in-use': the saved seat is open in another tab, leave it alone.
+        clearSession(res.error === 'in-use' ? 'tab' : 'all');
+        toMenu();
+      });
+    };
+    // Unlocking the phone: don't wait for the next retry or for the heartbeat to notice a dead connection.
+    const onVisible = () => {
+      if (document.visibilityState !== 'visible') return;
+      if (!socket.connected) socket.disconnect().connect();
+      else if (loadSession()) onConnect();
+    };
+
+    socket.on('connect', onConnect);
+    socket.on('disconnect', () => {
+      setOnline(false);
+      setBusy(false);
+      setQueue([]); // old news by the time we are back
+    });
+    socket.on('state', (next) => {
+      setView((prev) => {
+        if (prev && prev.stage !== next.stage && next.stage !== 'board') setQueue([]);
+        return next;
+      });
+      setStatus('room');
+    });
+    socket.on('notice', (data) => showNotice(data.message));
+    socket.on('session:ended', (data) => {
+      clearSession(data.reason === 'replaced' ? 'tab' : 'all');
+      toMenu();
+      showNotice(data.message);
+    });
+    socket.on('session:probe', (ack) => ack(true));
+    socket.on('game:election-result', (result) => announce({ kind: 'election', result }));
+    socket.on('game:policy-enacted', ({ policy, slot }) => announce({ kind: 'policy', policy, slot }));
+    socket.on('game:chaos', ({ enactedPolicy, slot }) => announce({ kind: 'chaos', policy: enactedPolicy, slot }));
+    socket.on('game:investigation-result', (report) => announce({ kind: 'investigation', report }));
+    socket.on('game:executive-action-notification', ({ action, presidentName, targetName }) => {
+      if (action === 'execution' && targetName) announce({ kind: 'execution', presidentName, targetName });
+      const text = describeAction(action, presidentName, targetName);
+      if (text) showNotice(text);
+    });
+    document.addEventListener('visibilitychange', onVisible);
     socket.connect();
 
     return () => {
-      socket.off('lobby:created');
-      socket.off('lobby:joined');
-      socket.off('lobby:player-joined');
-      socket.off('lobby:player-left');
-      socket.off('lobby:error');
-      socket.off('game:started');
-      socket.off('game:dossier-reveal');
-      socket.off('game:state-update');
-      socket.off('game:election-result');
-      socket.off('game:president-draw');
-      socket.off('game:chancellor-receive');
-      socket.off('game:policy-enacted');
-      socket.off('game:policy-peek');
-      socket.off('game:investigation-result');
-      socket.off('game:veto-request');
-      socket.off('game:over');
-      socket.off('game:chaos');
-      socket.off('game:executive-action-notification');
+      document.removeEventListener('visibilitychange', onVisible);
+      socket.off();
       socket.disconnect();
     };
+  }, [showNotice]);
+
+  const announcement = queue[0] ?? null;
+
+  // Notices fade out on their own, but wait for full-screen announcements to be over.
+  useEffect(() => {
+    if (!notice || announcement) return;
+    const timer = setTimeout(() => setNotice((n) => (n?.id === notice.id ? null : n)), 5000);
+    return () => clearTimeout(timer);
+  }, [notice, announcement]);
+
+  const dismissAnnouncement = useCallback(() => setQueue((q) => q.slice(1)), []);
+  const dismissNotice = useCallback(() => setNotice(null), []);
+
+  const actions = useMemo(() => {
+    const enter = (name: string) => {
+      setError(null);
+      setBusy(true);
+      savePlayerName(name);
+      return (res: { ok: true; session: SessionInfo } | { ok: false; error: string }) => {
+        setBusy(false);
+        if (res.ok) saveSession(res.session);
+        else setError(res.error);
+      };
+    };
+    return {
+      createGame: (playerName: string) => socket.emit('room:create', { playerName }, enter(playerName)),
+      joinGame: (playerName: string, roomCode: string) =>
+        socket.emit('room:join', { playerName, roomCode }, enter(playerName)),
+      leaveRoom: () => {
+        socket.emit('room:leave');
+        // Don't wait for the server: forget the seat right away.
+        clearSession('all');
+        setView(null);
+        setQueue([]);
+        setStatus('menu');
+      },
+      updateSettings: (patch: Partial<RoomSettings>) => socket.emit('host:settings', patch),
+      kick: (playerId: string) => socket.emit('host:kick', { playerId }),
+      startGame: () => socket.emit('host:start-game'),
+      endGame: () => socket.emit('host:end-game'),
+      playAgain: () => socket.emit('host:play-again'),
+      dossierReady: () => socket.emit('game:dossier-ready'),
+      nominateChancellor: (targetId: string) => socket.emit('game:nominate-chancellor', { targetId }),
+      castVote: (vote: Vote) => socket.emit('game:cast-vote', { vote }),
+      presidentDiscard: (discardIndex: number) => socket.emit('game:president-discard', { discardIndex }),
+      chancellorEnact: (enactIndex: number) => socket.emit('game:chancellor-enact', { enactIndex }),
+      requestVeto: () => socket.emit('game:request-veto'),
+      vetoResponse: (response: VetoResponse) => socket.emit('game:veto-response', { response }),
+      investigatePlayer: (targetId: string) => socket.emit('game:investigate-player', { targetId }),
+      specialElection: (targetId: string) => socket.emit('game:special-election', { targetId }),
+      executePlayer: (targetId: string) => socket.emit('game:execute-player', { targetId }),
+      policyPeekAcknowledge: () => socket.emit('game:policy-peek-acknowledge'),
+    };
   }, []);
-
-  const createGame = (name: string) => {
-    dispatch({ type: 'CLEAR_ERROR' });
-    savePlayerName(name);
-    socket.emit('lobby:create', { playerName: name });
-  };
-
-  const joinGame = (name: string, roomCode: string) => {
-    dispatch({ type: 'CLEAR_ERROR' });
-    savePlayerName(name);
-    socket.emit('lobby:join', { playerName: name, roomCode });
-  };
-
-  const startGame = () => socket.emit('lobby:start-game');
-  const dossierReady = () => socket.emit('game:dossier-ready');
-  const nominateChancellor = (targetId: string) => socket.emit('game:nominate-chancellor', { targetId });
-  const castVote = (vote: Vote) => socket.emit('game:cast-vote', { vote });
-  const presidentDiscard = (index: number) => socket.emit('game:president-discard', { discardIndex: index });
-  const chancellorEnact = (index: number) => socket.emit('game:chancellor-enact', { enactIndex: index });
-  const requestVeto = () => socket.emit('game:request-veto');
-  const vetoResponse = (response: VetoResponse) => socket.emit('game:veto-response', { response });
-  const investigatePlayer = (targetId: string) => socket.emit('game:investigate-player', { targetId });
-  const specialElection = (targetId: string) => socket.emit('game:special-election', { targetId });
-  const executePlayer = (targetId: string) => socket.emit('game:execute-player', { targetId });
-  const policyPeekAcknowledge = () => socket.emit('game:policy-peek-acknowledge');
-  const playAgain = () => socket.emit('game:play-again');
-  const leaveRoom = () => {
-    // Explicitly leave; unexpected disconnects retain the seat during recovery.
-    socket.emit('lobby:leave');
-    dispatch({ type: 'BACK_TO_MENU' });
-  };
 
   return (
     <GameContext.Provider
       value={{
-        state,
-        dispatch,
-        createGame,
-        joinGame,
-        startGame,
-        dossierReady,
-        nominateChancellor,
-        castVote,
-        presidentDiscard,
-        chancellorEnact,
-        requestVeto,
-        vetoResponse,
-        investigatePlayer,
-        specialElection,
-        executePlayer,
-        policyPeekAcknowledge,
-        playAgain,
-        leaveRoom,
+        status,
+        online,
+        view,
+        announcement,
+        dismissAnnouncement,
+        notice,
+        dismissNotice,
+        error,
+        busy,
+        ...actions,
       }}
     >
       {children}
@@ -354,4 +234,11 @@ export function useGame(): GameContextValue {
   const ctx = useContext(GameContext);
   if (!ctx) throw new Error('useGame must be used within GameProvider');
   return ctx;
+}
+
+/** The current room. Only for screens that are shown while seated in one. */
+export function useRoom(): SessionView {
+  const { view } = useGame();
+  if (!view) throw new Error('useRoom must be used inside a room');
+  return view;
 }

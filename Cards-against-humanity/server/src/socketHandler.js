@@ -3,7 +3,14 @@ import { RoomManager } from './game/RoomManager.js';
 import { GameEngine } from './game/GameEngine.js';
 import { availableOptions } from './data/index.js';
 
-const DISCONNECT_GRACE_PERIOD_MS = 2 * 60 * 1000;
+/** Durations in milliseconds (shortened in tests). */
+export const TIMING = {
+  minute: 60_000,
+  /** An unlimited seat timeout is checked again this often, in case the room has emptied. */
+  unlimitedRecheck: 3 * 60 * 60_000,
+  /** An offline host is replaced by a connected player after this long, so the game can go on. */
+  hostHandover: 60_000,
+};
 
 function issueReconnectToken() {
   return randomBytes(32).toString('hex');
@@ -85,21 +92,52 @@ function buildRecoveryState(room, player) {
   return state;
 }
 
+/** Keeps a disconnected player's seat for as long as the room timeout says. */
+function scheduleRemoval(io, room, player) {
+  clearTimeout(player.disconnectTimer);
+  const minutes = room.settings.seatTimeout;
+  const deadline = minutes > 0 ? player.disconnectedAt + minutes * TIMING.minute : Date.now() + TIMING.unlimitedRecheck;
+  player.disconnectTimer = setTimeout(() => {
+    const someoneHere = [...room.players.values()].some((p) => p.isConnected);
+    if (minutes === 0 && someoneHere) scheduleRemoval(io, room, player);
+    else permanentlyRemovePlayer(io, room, player.id);
+  }, Math.max(0, deadline - Date.now()));
+  player.disconnectTimer.unref();
+}
+
+/** Hands the room over when its host stays offline, since only the host can start the next round. */
+function scheduleHostHandover(io, room) {
+  clearTimeout(room.hostTimer);
+  room.hostTimer = setTimeout(() => {
+    const host = room.getPlayer(room.hostId);
+    if (host?.isConnected) return;
+    const next = [...room.players.values()].find((p) => p.isConnected);
+    if (!next) return; // whoever comes back first will take care of it
+    room.hostId = next.id;
+    io.to(room.code).emit('room:hostChanged', { newHostId: next.id });
+  }, TIMING.hostHandover);
+  room.hostTimer.unref();
+}
+
 function permanentlyRemovePlayer(io, room, playerId) {
   const player = room.getPlayer(playerId);
-  if (!player || player.isConnected) return;
+  if (!player) return;
 
+  const wasCzar = room.getCzarId() === playerId;
+  const seatIndex = room.getOrderedPlayers().indexOf(playerId);
   const playerName = player.name;
   room.removePlayer(playerId);
 
   if (room.players.size === 0) {
+    clearTimeout(room.hostTimer);
     RoomManager.deleteRoom(room.code);
     console.log(`[disconnect] Room ${room.code} deleted (empty)`);
     return;
   }
 
   if (room.hostId === playerId) {
-    room.hostId = room.getOrderedPlayers()[0];
+    const next = [...room.players.values()].find((p) => p.isConnected) ?? room.players.values().next().value;
+    room.hostId = next.id;
     io.to(room.code).emit('room:hostChanged', { newHostId: room.hostId });
   }
 
@@ -109,9 +147,23 @@ function permanentlyRemovePlayer(io, room, playerId) {
     players: room.getPlayerList(),
   });
 
-  // Preserve the existing round-skip behavior, but only after the reconnect window expires.
+  // Keep the Czar's crown on the same player, or pass it to the next one if it was the Czar who
+  // left: the next round moves it forward by one, so point at the seat just before.
+  if (room.phase !== 'lobby') {
+    if (wasCzar) room.czarIndex = (seatIndex - 1 + room.players.size) % room.players.size;
+    else if (seatIndex < room.czarIndex) room.czarIndex -= 1;
+  }
+
+  if (room.phase !== 'lobby' && room.players.size < 2) {
+    room.resetToLobby();
+    io.to(room.code).emit('room:backToLobby', {
+      players: room.getPlayerList(), hostId: room.hostId, settings: room.settings,
+    });
+    return;
+  }
+
+  // The round cannot be completed fairly without them: skip it.
   if (ROUND_PHASES.includes(room.phase)) {
-    if (room.czarIndex >= room.players.size) room.czarIndex = 0;
     for (const [pid, cards] of room.submissions) {
       const owner = room.getPlayer(pid);
       if (owner) owner.hand.push(...cards);
@@ -173,6 +225,9 @@ export function registerSocketHandlers(io, socket) {
     console.log(`[room:join] ${playerName} joined room ${room.code}`);
   });
 
+  // Lets a phone that has just been unlocked check that its connection is still alive.
+  socket.on('player:ping', (ack) => typeof ack === 'function' && ack());
+
   socket.on('player:reconnect', ({ roomCode, playerId, reconnectToken } = {}) => {
     const room = RoomManager.getRoom(roomCode);
     const player = room?.getPlayer(playerId);
@@ -183,8 +238,18 @@ export function registerSocketHandlers(io, socket) {
 
     if (player.disconnectTimer) clearTimeout(player.disconnectTimer);
     player.disconnectTimer = null;
+    player.disconnectedAt = null;
+    // The first one back after everybody left finds the others with their full time again.
+    if (![...room.players.values()].some((p) => p.isConnected)) {
+      for (const other of room.players.values()) {
+        if (other === player) continue;
+        other.disconnectedAt = Date.now();
+        scheduleRemoval(io, room, other);
+      }
+    }
     player.socketId = socket.id;
     player.isConnected = true;
+    if (!room.getPlayer(room.hostId)?.isConnected) scheduleHostHandover(io, room);
     socket.join(room.code);
     socket.emit('player:reconnected', buildRecoveryState(room, player));
     io.to(room.code).emit('room:playerConnectionChanged', {
@@ -200,7 +265,34 @@ export function registerSocketHandlers(io, socket) {
     if (room.hostId !== player.id) return socket.emit('room:error', { message: 'Only the host can change the settings.' });
     if (room.phase !== 'lobby') return socket.emit('room:error', { message: 'Settings can only change in the lobby.' });
     room.applySettings(settings);
+    for (const p of room.players.values()) if (!p.isConnected) scheduleRemoval(io, room, p);
     io.to(room.code).emit('room:settings', { settings: room.settings });
+  });
+
+  /** Seats a player gives up on purpose are freed at once, unlike a dropped connection. */
+  const vacate = (room, player, message) => {
+    const old = player.socketId ? io.sockets.sockets.get(player.socketId) : null;
+    if (old) {
+      old.leave(room.code);
+      old.emit('room:left', { message });
+    }
+    player.socketId = null;
+    player.isConnected = false;
+    permanentlyRemovePlayer(io, room, player.id);
+  };
+
+  socket.on('room:leave', () => {
+    const context = getPlayerContext(socket);
+    if (context) vacate(context.room, context.player, null);
+  });
+
+  socket.on('room:kick', ({ playerId } = {}) => {
+    const context = getPlayerContext(socket);
+    if (!context) return socket.emit('room:error', { message: 'Room not found.' });
+    const { room, player } = context;
+    if (room.hostId !== player.id) return socket.emit('room:error', { message: 'Only the host can remove a player.' });
+    const target = room.getPlayer(playerId);
+    if (target && target !== player) vacate(room, target, 'The host removed you from the room.');
   });
 
   socket.on('game:start', () => {
@@ -309,10 +401,12 @@ export function registerSocketHandlers(io, socket) {
 
     player.isConnected = false;
     player.socketId = null;
-    player.disconnectTimer = setTimeout(() => permanentlyRemovePlayer(io, room, player.id), DISCONNECT_GRACE_PERIOD_MS);
+    player.disconnectedAt = Date.now();
+    scheduleRemoval(io, room, player);
+    if (room.hostId === player.id) scheduleHostHandover(io, room);
     io.to(room.code).emit('room:playerConnectionChanged', {
       playerId: player.id, isConnected: false, players: room.getPlayerList(),
     });
-    console.log(`[disconnect] ${player.name} temporarily disconnected; grace period started`);
+    console.log(`[disconnect] ${player.name} disconnected; seat kept`);
   });
 }

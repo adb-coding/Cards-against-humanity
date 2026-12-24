@@ -1,0 +1,297 @@
+/* Menu, lobby and role reading: everything before the board. */
+
+.menuBar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  width: 100%;
+  min-height: 44px;
+}
+
+.menuBar a,
+.menuBar button {
+  min-height: 44px;
+  padding: 0 0.25rem;
+  display: inline-flex;
+  align-items: center;
+  color: inherit;
+  font-weight: 500;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+/* ── Menu: the colour of the box ── */
+.menu {
+  --on: var(--ink);
+  --under: var(--paper);
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: calc(0.5rem + var(--safe-top)) 1.25rem calc(1.5rem + var(--safe-bottom));
+  background: var(--fascist);
+  color: var(--ink);
+}
+
+.hero {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 0.5rem 0 1.5rem;
+  text-align: center;
+}
+
+.hero h1 {
+  font-size: clamp(3.4rem, 17vw, 6rem);
+  line-height: 0.9;
+}
+
+.hero p {
+  max-width: 32ch;
+  margin-top: 0.8rem;
+  font-size: 1.1rem;
+  font-weight: 500;
+}
+
+.fan {
+  display: flex;
+  justify-content: center;
+  margin-bottom: 1.2rem;
+}
+
+.fan img {
+  width: min(28vw, 150px);
+  height: auto;
+}
+
+.fan img:first-child {
+  transform: rotate(-9deg) translate(16%, 6%);
+}
+
+.fan img:nth-child(2) {
+  z-index: 1;
+  transform: translateY(-4%) scale(1.08);
+}
+
+.fan img:last-child {
+  transform: rotate(9deg) translate(-16%, 6%);
+}
+
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: 0.7rem;
+  width: 100%;
+  max-width: 380px;
+}
+
+.form label {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  font-weight: 500;
+}
+
+.form input {
+  width: 100%;
+  min-height: 50px;
+  padding: 0 0.9rem;
+  border: 2px solid var(--ink);
+  border-radius: 6px;
+  background: var(--paper-light);
+  color: var(--ink);
+  font-size: 1.2rem;
+}
+
+.form .codeInput {
+  font-family: var(--font-title);
+  font-size: 1.8rem;
+  letter-spacing: 0.3em;
+}
+
+.error {
+  padding: 0.5rem 0.75rem;
+  border-radius: 6px;
+  background: var(--ink);
+  color: var(--paper);
+}
+
+/* ── Lobby ── */
+.lobby {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 1.5rem;
+  width: 100%;
+  max-width: 520px;
+  margin: 0 auto;
+  padding: calc(0.5rem + var(--safe-top)) 1.25rem 0;
+}
+
+.code {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 0.7rem 1rem 0.5rem;
+  border-radius: 6px;
+  background: var(--paper);
+  color: var(--ink);
+  /* The double frame of the ja! and nein ballots. */
+  box-shadow: inset 0 0 0 5px var(--paper), inset 0 0 0 9px var(--ink), inset 0 0 0 12px var(--paper), inset 0 0 0 13px var(--ink);
+}
+
+.code span {
+  margin-top: 0.6rem;
+}
+
+.code strong {
+  font-family: var(--font-title);
+  font-size: 4.2rem;
+  font-weight: 400;
+  line-height: 1.05;
+  letter-spacing: 0.12em;
+  margin-right: -0.12em;
+}
+
+.section h2 {
+  font-size: 1.6rem;
+}
+
+.count {
+  font-family: var(--font-body);
+  font-size: 1rem;
+  color: var(--paper-dim);
+}
+
+.players {
+  margin-top: 0.4rem;
+  list-style: none;
+}
+
+.players li {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  min-height: 48px;
+  border-bottom: 1px solid var(--ink-raised);
+  font-size: 1.1rem;
+}
+
+.playerName {
+  font-weight: 500;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.playerInfo {
+  margin-left: auto;
+  color: var(--paper-dim);
+}
+
+.away .playerName {
+  opacity: 0.5;
+}
+
+.players .remove {
+  padding: 0 0.4rem;
+  text-decoration: none;
+}
+
+.help {
+  margin: 0.3rem 0 0.7rem;
+  color: var(--paper-dim);
+}
+
+.options {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+}
+
+.options button {
+  min-height: 46px;
+  border: 2px solid var(--ink-raised);
+  border-radius: 6px;
+  font-weight: 500;
+}
+
+.options button[aria-checked='true'] {
+  border-color: var(--paper);
+  background: var(--paper);
+  color: var(--ink);
+}
+
+.options button:disabled:not([aria-checked='true']) {
+  opacity: 0.5;
+}
+
+.lobbyFoot {
+  position: sticky;
+  bottom: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  margin: auto -1.25rem 0;
+  padding: 0.8rem 1.25rem calc(1rem + var(--safe-bottom));
+  background: var(--ink-deep);
+  text-align: center;
+}
+
+/* ── Reading the secret role ── */
+.dossier {
+  --on: var(--ink);
+  --under: var(--paper);
+  position: relative;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1.4rem;
+  padding: calc(3.5rem + var(--safe-top)) 1.25rem calc(1.5rem + var(--safe-bottom));
+  background: var(--paper);
+  color: var(--ink);
+}
+
+.dossier h1 {
+  font-size: 2.4rem;
+  text-align: center;
+}
+
+.dossierMenu {
+  position: absolute;
+  top: calc(5px + var(--safe-top));
+  right: 8px;
+}
+
+.dossierRole,
+.dossierWait {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1.25rem;
+  width: 100%;
+  max-width: 420px;
+}
+
+.dossierRole > button {
+  width: 100%;
+}
+
+.dossierWait {
+  gap: 0.8rem;
+  text-align: center;
+}
+
+.dossierWait ul {
+  margin-bottom: 1rem;
+  font-size: 1.25rem;
+  font-weight: 600;
+}
+
+.dossierWait li span {
+  font-weight: 400;
+}

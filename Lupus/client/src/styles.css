@@ -255,6 +255,26 @@ button:disabled {
   border-left: 1px solid var(--ink-soft);
 }
 
+/* Six choices: one row when there is room, two rows of three on a phone. */
+.segmented-wrap {
+  grid-auto-flow: row;
+  grid-template-columns: repeat(6, 1fr);
+}
+
+@media (max-width: 600px) {
+  .segmented-wrap {
+    grid-template-columns: repeat(3, 1fr);
+  }
+
+  .segmented-wrap button:nth-child(4) {
+    border-left: 0;
+  }
+
+  .segmented-wrap button:nth-child(n + 4) {
+    border-top: 1px solid var(--ink-soft);
+  }
+}
+
 .segmented button[aria-pressed='true'],
 .segmented button[aria-selected='true'] {
   background: var(--ink);

@@ -4,6 +4,7 @@ import {
   CONFIGURABLE_ROLES,
   ROLE_OPTIONS,
   ROLES,
+  SEAT_TIMEOUT_OPTIONS,
   checkDeck,
   type ConfigurableRole,
   type GameView,
@@ -31,6 +32,8 @@ const TIMERS = [
   { label: '3 min', seconds: 180 },
   { label: '5 min', seconds: 300 },
 ];
+
+const timeoutLabel = (minutes: number) => (minutes === 0 ? 'Mai' : minutes === 60 ? '1 ora' : `${minutes} min`);
 
 export function Lobby({ view }: { view: GameView }) {
   const { leave, kick, start, updateSettings, claimHost } = useLupus();
@@ -243,6 +246,32 @@ export function Lobby({ view }: { view: GameView }) {
                   onClick={() => updateSettings({ discussionSeconds: t.seconds })}
                 >
                   {t.label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="setting">
+            <div className="setting-label">
+              <strong>Timeout della stanza</strong>
+              <span>
+                {settings.seatTimeoutMinutes === 0
+                  ? 'Chi blocca il telefono o perde la connessione mantiene il posto finché qualcuno è nella stanza.'
+                  : `Chi blocca il telefono o perde la connessione ha ${
+                      settings.seatTimeoutMinutes === 60 ? 'un’ora' : `${settings.seatTimeoutMinutes} minuti`
+                    } per tornare, poi perde il posto.`}
+              </span>
+            </div>
+            <div className="segmented segmented-wrap">
+              {SEAT_TIMEOUT_OPTIONS.map((minutes) => (
+                <button
+                  key={minutes}
+                  type="button"
+                  aria-pressed={settings.seatTimeoutMinutes === minutes}
+                  disabled={!isHost}
+                  onClick={() => updateSettings({ seatTimeoutMinutes: minutes })}
+                >
+                  {timeoutLabel(minutes)}
                 </button>
               ))}
             </div>

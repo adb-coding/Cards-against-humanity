@@ -1,33 +1,36 @@
 import { useGame } from './context/GameContext.js';
-import { MainMenu } from './screens/MainMenu.js';
+import { Menu } from './screens/Menu.js';
 import { Lobby } from './screens/Lobby.js';
-import { DossierReveal } from './screens/DossierReveal.js';
-import { GameBoard } from './screens/GameBoard.js';
-import { HelpButton } from './components/HelpButton.js';
+import { Dossier } from './screens/Dossier.js';
+import { Table } from './screens/Table.js';
+import { Notice } from './components/ui.js';
+import styles from './styles/App.module.css';
 
 function Screen() {
-  const { state } = useGame();
-
-  switch (state.screen) {
-    case 'menu':
-      return <MainMenu />;
+  const { status, view } = useGame();
+  if (status === 'connecting') return <p className={styles.connecting}>Connecting to the table…</p>;
+  if (status === 'menu' || !view) return <Menu />;
+  switch (view.stage) {
     case 'lobby':
       return <Lobby />;
-    case 'dossier-reveal':
-      return <DossierReveal />;
-    case 'game-board':
-      return <GameBoard />;
+    case 'dossier':
+      return <Dossier />;
+    case 'board':
+      return <Table />;
   }
 }
 
 export function App() {
-  const { state } = useGame();
-  const playerCount = state.boardState?.playerCount ?? (state.players.length || undefined);
-
+  const { status, online, view, announcement, notice, dismissNotice } = useGame();
   return (
     <>
-      <HelpButton playerCount={playerCount} />
       <Screen />
+      {status !== 'connecting' && !online && (
+        <div className={styles.offline} role="status">
+          Connection lost. Getting you back to your seat…
+        </div>
+      )}
+      {notice && !announcement && !view?.gameOver && <Notice key={notice.id} message={notice.message} onDismiss={dismissNotice} />}
     </>
   );
 }

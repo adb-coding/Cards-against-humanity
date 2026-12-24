@@ -7,6 +7,15 @@ const REDRAW_LABELS = [
   { value: -1, label: '∞' },
 ];
 
+const TIMEOUT_LABELS = [
+  { value: 2, label: '2 min' },
+  { value: 5, label: '5 min' },
+  { value: 15, label: '15 min' },
+  { value: 30, label: '30 min' },
+  { value: 60, label: '1 hour' },
+  { value: 0, label: 'Never' },
+];
+
 export default function SettingsPanel({ settings, availableOptions, isHost }) {
   if (!settings) return null;
 
@@ -105,6 +114,30 @@ export default function SettingsPanel({ settings, availableOptions, isHost }) {
           ))}
         </div>
         <span className="muted small">Swap your whole hand for 7 new cards during a round.</span>
+      </div>
+
+      <div className="setting">
+        <span className="field-label">Room timeout</span>
+        <div className="segmented" role="radiogroup" aria-label="Room timeout">
+          {TIMEOUT_LABELS.map((t) => (
+            <button
+              key={t.value}
+              type="button"
+              role="radio"
+              aria-checked={settings.seatTimeout === t.value}
+              className={`segment segment--third ${settings.seatTimeout === t.value ? 'is-on' : ''}`}
+              disabled={!isHost}
+              onClick={() => update({ seatTimeout: t.value })}
+            >
+              {t.label}
+            </button>
+          ))}
+        </div>
+        <span className="muted small">
+          {settings.seatTimeout === 0
+            ? 'Players who lock their phone or lose connection keep their seat while anyone is in the room.'
+            : 'How long players who lock their phone or lose connection keep their seat.'}
+        </span>
       </div>
     </section>
   );

@@ -14,10 +14,17 @@ export interface Settings {
   secretVote: boolean;
   /** Length of the discussion countdown in seconds; 0 disables it. */
   discussionSeconds: number;
+  /**
+   * Room timeout, in minutes: how long a disconnected player keeps their seat (see SEAT_TIMEOUT_OPTIONS).
+   * 0 = the seat is never given up while somebody else is still in the room.
+   */
+  seatTimeoutMinutes: number;
   /** When true the deck follows the recommended setup for the current number of players. */
   autoRoles: boolean;
   roles: RoleCounts;
 }
+
+export const SEAT_TIMEOUT_OPTIONS = [2, 5, 15, 30, 60, 0];
 
 export type SettingsPatch = Partial<Omit<Settings, 'roles'>> & { roles?: Partial<RoleCounts> };
 
@@ -226,4 +233,6 @@ export interface ServerToClientEvents {
   notice: (data: { message: string }) => void;
   /** The seat was removed or taken over from another tab/device. */
   'session:ended': (data: { reason: 'replaced' | 'removed' | 'closed'; message: string }) => void;
+  /** "Are you still there?": lets the server tell a live tab from a phone that died silently. */
+  'session:probe': (ack: (alive: true) => void) => void;
 }

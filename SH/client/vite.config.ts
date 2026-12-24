@@ -7,6 +7,8 @@ export default defineConfig({
   plugins: [react()],
   server: {
     port: 5175,
+    // The fonts live in the node_modules of the repository root, above the SH workspace.
+    fs: { allow: ['../..'] },
     proxy: {
       '/sh/socket.io': {
         target: 'http://localhost:3001',

@@ -159,6 +159,13 @@ export default function GameScreen({ gameState, onSubmit }) {
         phase={phase}
         submittedIds={submittedIds}
         winnerId={roundWinner?.id}
+        onRemove={
+          isHost
+            ? (p) =>
+                window.confirm(`${p.name} is offline. Remove them from the game? The current round will be skipped.`) &&
+                socket.emit('room:kick', { playerId: p.id })
+            : null
+        }
       />
 
       <main className="table">

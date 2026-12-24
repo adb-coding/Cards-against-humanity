@@ -1,0 +1,208 @@
+.screen,
+.over {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: flex;
+  overflow-y: auto;
+  padding: calc(1.25rem + var(--safe-top)) 1.25rem calc(1.25rem + var(--safe-bottom));
+  animation: wipe 0.28s ease-out;
+}
+
+/* The colour rolls over the table like ink on a press. */
+@keyframes wipe {
+  from {
+    clip-path: inset(100% 0 0 0);
+  }
+  to {
+    clip-path: inset(0);
+  }
+}
+
+.paper {
+  --on: var(--ink);
+  --under: var(--paper);
+  background: var(--paper);
+  color: var(--ink);
+}
+
+.ink {
+  background: var(--ink-deep);
+  color: var(--paper);
+}
+
+.liberal {
+  --on: var(--ink-deep);
+  --under: var(--liberal);
+  background: var(--liberal);
+  color: var(--ink-deep);
+}
+
+.fascist {
+  --on: var(--ink-deep);
+  --under: var(--fascist);
+  background: var(--fascist);
+  color: var(--ink-deep);
+}
+
+.body {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1.1rem;
+  width: 100%;
+  max-width: 460px;
+  margin: auto;
+  text-align: center;
+}
+
+.body h2 {
+  font-size: clamp(2.6rem, 12vw, 3.8rem);
+  line-height: 0.95;
+  overflow-wrap: anywhere;
+}
+
+.body p {
+  max-width: 34ch;
+  font-size: 1.15rem;
+}
+
+.continue {
+  min-height: 44px;
+  padding: 0 1rem;
+  font-weight: 500;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+.policy {
+  width: min(48vw, 220px);
+  height: auto;
+  animation: slam 0.35s 0.2s ease-in backwards;
+}
+
+@keyframes slam {
+  from {
+    transform: scale(1.7) rotate(-8deg);
+    opacity: 0;
+  }
+}
+
+.votes {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1rem;
+  width: 100%;
+}
+
+.votes section {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.votes img {
+  height: 44px;
+  width: auto;
+}
+
+.votes strong {
+  font-family: var(--font-title);
+  font-size: 3.4rem;
+  font-weight: 400;
+  line-height: 1.1;
+}
+
+.votes li {
+  font-size: 1.1rem;
+}
+
+.flip {
+  position: relative;
+  width: min(54vw, 230px);
+  aspect-ratio: 500 / 713;
+  transform-style: preserve-3d;
+  transition: transform 0.6s;
+}
+
+.flipped {
+  transform: rotateY(180deg);
+}
+
+.flip img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  backface-visibility: hidden;
+}
+
+.flip img:last-child {
+  transform: rotateY(180deg);
+}
+
+/* ── Game over ── */
+.over {
+  z-index: 50;
+}
+
+.overBody {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  width: 100%;
+  max-width: 640px;
+  margin: auto;
+}
+
+.banner {
+  width: 100%;
+  height: auto;
+}
+
+.reason {
+  font-size: 1.25rem;
+  font-weight: 500;
+  text-align: center;
+}
+
+.roles {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.8rem 0.6rem;
+}
+
+.roles li {
+  width: calc((100% - 1.8rem) / 4);
+  min-width: 76px;
+  max-width: 116px;
+  text-align: center;
+  line-height: 1.2;
+}
+
+.roles li > span {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.roles img {
+  width: 100%;
+  height: auto;
+  margin-bottom: 0.3rem;
+}
+
+.roles .executed img {
+  opacity: 0.55;
+}
+
+.overActions {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  width: 100%;
+  max-width: 380px;
+  margin: 0 auto;
+  text-align: center;
+}

@@ -38,11 +38,8 @@ const cahIo = new Server(httpServer, {
 });
 cahIo.on('connection', (socket) => registerCah(cahIo, socket));
 
-const shIo = new Server(httpServer, {
-  ...common,
-  path: '/sh/socket.io',
-  connectionStateRecovery: { maxDisconnectionDuration: 120000, skipMiddlewares: false },
-});
+// No connection state recovery here: players get their seat and full state back with their token.
+const shIo = new Server(httpServer, { ...common, path: '/sh/socket.io' });
 registerSh(shIo as Parameters<typeof registerSh>[0]);
 
 const lupusIo = new Server(httpServer, {

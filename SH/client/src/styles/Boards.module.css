@@ -1,0 +1,87 @@
+/* The charcoal the boards are printed on, so that their stamped edges blend into the page. */
+.boards {
+  background: #302f2f;
+}
+
+/* Shows the board without its grey margin: the window is x 42-1650, y 44-594 of the 1683x650 image. */
+.board {
+  position: relative;
+  aspect-ratio: 1608 / 550;
+  overflow: hidden;
+}
+
+.print {
+  position: absolute;
+  left: calc(-42 / 1608 * 100%);
+  top: calc(-44 / 550 * 100%);
+  width: calc(1683 / 1608 * 100%);
+}
+
+.print > img:first-child {
+  width: 100%;
+  height: auto;
+}
+
+.policy,
+.token {
+  position: absolute;
+  height: auto;
+  transform: translate(-50%, -50%);
+}
+
+.policy {
+  width: 11.4%;
+  filter: drop-shadow(0 2px 2px rgba(0, 0, 0, 0.4));
+  animation: place 0.4s ease-out;
+}
+
+.token {
+  width: 3.8%;
+  transition: left 0.5s ease;
+}
+
+@keyframes place {
+  from {
+    transform: translate(-50%, -80%) scale(1.3);
+    opacity: 0;
+  }
+}
+
+.info {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  padding: 0.55rem 14px 0.65rem;
+}
+
+.info b {
+  font-weight: 600;
+}
+
+.warning {
+  color: #ff8a78;
+  font-weight: 600;
+}
+
+.info ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.1rem 1.1rem;
+  font-size: 0.95rem;
+  color: var(--paper-dim);
+}
+
+.info ul b {
+  color: var(--paper);
+}
+
+@media (min-width: 960px) {
+  .boards {
+    background: none;
+  }
+
+  .info {
+    padding-inline: 4px;
+    font-size: 1.1rem;
+  }
+}

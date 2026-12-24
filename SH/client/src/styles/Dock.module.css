@@ -1,0 +1,90 @@
+.dock {
+  position: sticky;
+  bottom: 0;
+  z-index: 30;
+  background: var(--ink-deep);
+  color: var(--paper);
+}
+
+/* Your move: the dock turns to paper, so the phone lights up on the table. */
+.active {
+  --on: var(--ink);
+  --under: var(--paper);
+  background: var(--paper);
+  color: var(--ink);
+  box-shadow: 0 -10px 24px rgba(0, 0, 0, 0.45);
+  animation: rise 0.25s ease-out;
+}
+
+@keyframes rise {
+  from {
+    transform: translateY(30%);
+  }
+}
+
+.inner {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0.35rem;
+  width: 100%;
+  max-width: 480px;
+  margin: 0 auto;
+  padding: 0.85rem 14px calc(0.9rem + var(--safe-bottom));
+  text-align: center;
+}
+
+.inner h2 {
+  font-size: 1.7rem;
+}
+
+.inner > button,
+.actions {
+  margin-top: 0.4rem;
+}
+
+.away {
+  color: var(--membership);
+}
+
+.actions {
+  display: flex;
+  gap: 8px;
+}
+
+.actions > button {
+  flex: 1;
+  padding-inline: 0.6rem;
+}
+
+.hand,
+.ballots {
+  display: flex;
+  justify-content: center;
+  gap: 12px;
+  margin-top: 0.4rem;
+}
+
+.card {
+  width: min(24vw, 96px);
+  height: auto;
+}
+
+.ballots .pick {
+  flex: 0 1 180px;
+}
+
+.ballots img {
+  width: 100%;
+  height: auto;
+}
+
+.pick {
+  border-radius: 8px;
+  transition: transform 0.12s;
+}
+
+.picked {
+  transform: translateY(-4px);
+  box-shadow: 0 0 0 4px var(--fascist);
+}

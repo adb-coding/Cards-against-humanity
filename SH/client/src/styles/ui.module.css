@@ -1,0 +1,146 @@
+.button {
+  min-height: 50px;
+  padding: 0.55rem 1.4rem;
+  border: 2px solid transparent;
+  border-radius: 6px;
+  font-family: var(--font-title);
+  font-size: 1.25rem;
+  line-height: 1.1;
+  transition: transform 0.08s;
+}
+
+.button:active:not(:disabled) {
+  transform: translateY(2px);
+}
+
+/* Buttons take their colours from the surface they lie on (--on: text, --under: background). */
+.solid {
+  background: var(--on, var(--paper));
+  color: var(--under, var(--ink));
+}
+
+.outline {
+  border-color: currentColor;
+  color: var(--on, var(--paper));
+}
+
+.danger {
+  background: var(--fascist-deep);
+  color: var(--paper-light);
+}
+
+.plain {
+  min-height: 44px;
+  font-family: var(--font-body);
+  font-size: 1rem;
+  font-weight: 500;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+.button:disabled {
+  opacity: 0.4;
+}
+
+.you {
+  flex-shrink: 0;
+  display: inline-block;
+  padding: 0.1rem 0.4rem;
+  border-radius: 3px;
+  background: var(--membership);
+  color: var(--ink);
+  font-size: 0.75rem;
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+.backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  background: rgba(20, 18, 17, 0.8);
+}
+
+.sheet {
+  --on: var(--ink);
+  --under: var(--paper);
+  width: 100%;
+  max-width: 600px;
+  max-height: 92dvh;
+  display: flex;
+  flex-direction: column;
+  border-radius: 14px 14px 0 0;
+  background: var(--paper);
+  color: var(--ink);
+  outline: none;
+  animation: up 0.22s ease-out;
+}
+
+.sheetHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.75rem 0.75rem 0.6rem 1.25rem;
+  border-bottom: 2px solid var(--ink);
+}
+
+.sheetHead h2 {
+  font-size: 1.75rem;
+}
+
+.close {
+  width: 44px;
+  height: 44px;
+  font-size: 1.1rem;
+}
+
+.sheetBody {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 1.1rem 1.25rem calc(1.25rem + var(--safe-bottom));
+}
+
+.notice {
+  position: fixed;
+  top: calc(var(--topbar-h) + var(--safe-top) + 8px);
+  left: 50%;
+  z-index: 90;
+  width: min(92vw, 460px);
+  padding: 0.75rem 1rem;
+  border-radius: 6px;
+  background: var(--membership);
+  color: var(--ink);
+  font-weight: 500;
+  text-align: center;
+  transform: translateX(-50%);
+  box-shadow: 0 6px 0 rgba(0, 0, 0, 0.3);
+  animation: down 0.22s ease-out;
+}
+
+@keyframes up {
+  from {
+    transform: translateY(40px);
+    opacity: 0;
+  }
+}
+
+@keyframes down {
+  from {
+    transform: translate(-50%, -20px);
+    opacity: 0;
+  }
+}
+
+@media (min-width: 700px) {
+  .backdrop {
+    align-items: center;
+    padding: 1rem;
+  }
+
+  .sheet {
+    border-radius: 10px;
+  }
+}
