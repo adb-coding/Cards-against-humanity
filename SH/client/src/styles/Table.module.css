@@ -67,153 +67,8 @@
   gap: 0.75rem;
 }
 
-/* ── Boards: two full-width bands of party colour ── */
 .table {
   flex: 1;
-}
-
-.track {
-  padding: 0.5rem 12px 0.75rem;
-}
-
-.track header {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 0.75rem;
-  margin-bottom: 0.35rem;
-}
-
-.track h2 {
-  font-size: 1.5rem;
-}
-
-.track header span {
-  font-size: 0.9rem;
-  text-align: right;
-}
-
-.track ol {
-  display: grid;
-  grid-template-columns: repeat(6, 1fr);
-  gap: 5px;
-  list-style: none;
-}
-
-.track li {
-  --slot: var(--fascist);
-  position: relative;
-  aspect-ratio: 174 / 240;
-  width: 100%;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 0.2rem;
-  border-radius: 4px;
-  background: var(--slot);
-  color: var(--fascist-deep);
-  text-align: center;
-}
-
-.track li span {
-  font-size: 0.72rem;
-  font-weight: 600;
-  line-height: 1.05;
-  max-width: min-content;
-  color: var(--ink-deep);
-}
-
-.liberal {
-  background: var(--liberal-deep);
-}
-
-/* One policy fewer than the Fascist board: same slots, centred. */
-.liberal ol {
-  grid-template-columns: repeat(5, 1fr);
-  padding: 0 8.5%;
-}
-
-.liberal h2 {
-  color: var(--liberal);
-}
-
-.liberal li {
-  --slot: var(--liberal);
-}
-
-.fascist {
-  background: var(--fascist-deep);
-}
-
-.fascist h2 {
-  color: #ff8a78;
-}
-
-/* Past the third policy the board itself turns dark, as on the printed one. */
-.track .danger {
-  --slot: #7a100c;
-  color: var(--fascist);
-}
-
-.track .danger span {
-  color: var(--paper);
-}
-
-.policy {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  object-fit: contain;
-  animation: place 0.35s ease-out;
-}
-
-.emblem {
-  width: 72%;
-  height: auto;
-}
-
-.liberal .emblem {
-  filter: brightness(0.62);
-}
-
-@keyframes place {
-  from {
-    transform: translateY(-24px) scale(1.2);
-    opacity: 0;
-  }
-}
-
-.middle {
-  display: flex;
-  align-items: center;
-  gap: 1rem;
-  padding: 0.45rem 14px;
-  font-size: 0.95rem;
-}
-
-.tracker {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  margin-right: auto;
-}
-
-.tracker > span {
-  display: inline-flex;
-  gap: 4px;
-}
-
-.tracker i {
-  width: 13px;
-  height: 13px;
-  border: 2px solid var(--liberal);
-  border-radius: 50%;
-}
-
-.tracker .failed {
-  background: var(--liberal);
 }
 
 /* ── Government placards ── */
@@ -362,38 +217,13 @@
 @media (min-width: 960px) {
   .table {
     display: grid;
-    grid-template-columns: minmax(0, 1.35fr) minmax(360px, 1fr);
+    grid-template-columns: minmax(0, 1.7fr) minmax(340px, 1fr);
     gap: 1.25rem;
     width: 100%;
     max-width: 1240px;
     margin: 0 auto;
     padding: 1rem 1.25rem;
     align-items: start;
-  }
-
-  .track {
-    padding: 0.9rem 1.1rem 1.1rem;
-  }
-
-  .track ol {
-    gap: 10px;
-  }
-
-  .track li span {
-    font-size: 0.95rem;
-  }
-
-  .track li svg {
-    width: 44px;
-    height: 44px;
-  }
-
-  .liberal {
-    border-radius: 8px 8px 0 0;
-  }
-
-  .fascist {
-    border-radius: 0 0 8px 8px;
   }
 
   .people {

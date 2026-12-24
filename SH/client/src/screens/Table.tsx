@@ -1,12 +1,11 @@
 import { useEffect, useState } from 'react';
-import { ELECTION_TRACKER_THRESHOLD } from 'shared';
 import { useGame, useRoom } from '../context/GameContext.js';
 import { MyRole } from '../components/MyRole.js';
 import { Announcements } from '../components/table/Announcements.js';
+import { Boards } from '../components/table/Boards.js';
 import { Dock, useChoice } from '../components/table/Dock.js';
 import { GameOver } from '../components/table/GameOver.js';
 import { Players } from '../components/table/Players.js';
-import { PolicyTrack } from '../components/table/PolicyTrack.js';
 import { TableMenu } from '../components/table/TableMenu.js';
 import styles from '../styles/Table.module.css';
 
@@ -39,28 +38,7 @@ export function Table() {
       </header>
 
       <main className={styles.table}>
-        <div className={styles.boards}>
-          <PolicyTrack team="liberal" enacted={board.liberalPolicies} playerCount={board.playerCount} />
-          <div className={styles.middle}>
-            <span className={styles.tracker}>
-              <span aria-hidden="true">
-                {Array.from({ length: ELECTION_TRACKER_THRESHOLD }, (_, i) => (
-                  <i key={i} className={i < board.electionTracker ? styles.failed : undefined} />
-                ))}
-              </span>
-              {board.electionTracker === 0
-                ? 'No failed elections'
-                : `${board.electionTracker} of ${ELECTION_TRACKER_THRESHOLD} failed`}
-            </span>
-            <span>
-              Deck <b>{board.drawPileCount}</b>
-            </span>
-            <span>
-              Discard <b>{board.discardPileCount}</b>
-            </span>
-          </div>
-          <PolicyTrack team="fascist" enacted={board.fascistPolicies} playerCount={board.playerCount} />
-        </div>
+        <Boards board={board} />
 
         <div className={styles.people}>
           <div className={styles.government}>

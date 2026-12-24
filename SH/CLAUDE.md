@@ -61,9 +61,9 @@ npm workspaces with three packages:
 - `socket.ts` / `session.ts` — Socket.IO client singleton; the saved seat token
 - `context/GameContext.tsx` — Connection and session handling, the latest `SessionView`, the queue of announcements, and one function per player action
 - `App.tsx` — Screen router: `Menu → Lobby → Dossier → Table`
-- `components/table/` — The board: policy tracks, players, the dock, full-screen announcements, game over
+- `components/table/` — The printed boards with their policies, players, the dock, full-screen announcements, game over
 
-**UI principles.** Colours and typefaces come from the printed game (tokens in `styles/variables.css`). Every move is made in the `Dock` at the bottom, which turns from ink to paper when it is your turn; players are chosen by tapping them on the table and confirmed in the dock. Phones lie on the table, so nothing secret is shown until the player asks: policies stay face down and the role is behind `PrivacyGate`.
+**UI principles.** Colours and typefaces come from the printed game (tokens in `styles/variables.css`). Every move is made in the `Dock` at the bottom, which turns from ink to paper when it is your turn; players are chosen by tapping them on the table and confirmed in the dock. The boards are the original art; their small print is unreadable on a phone, so `Boards` repeats what matters in real text. Phones lie on the table, so nothing secret is shown until the player asks: policies stay face down and the role is behind `PrivacyGate`.
 
 ### Shared (`shared/src/`)
 
